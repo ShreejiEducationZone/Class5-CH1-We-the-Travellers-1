@@ -1,6 +1,10 @@
 import React from 'react';
 import { useAppContext } from '../../context/AppContext';
+import { roadmap } from '../../data/roadmap';
 import { motion, AnimatePresence } from 'motion/react';
+import { AmbientBackdrop } from './AmbientBackdrop';
+import { StageScaler } from './StageScaler';
+import { ChapterCompleteScreen } from '../ui/LessonLayout';
 import { Page1 } from '../topics/Page1';
 import { Page2 } from '../topics/Page2';
 import { Page3 } from '../topics/Page3';
@@ -25,12 +29,18 @@ import { Page21 } from '../topics/Page21';
 import { Page22 } from '../topics/Page22';
 import { Page23 } from '../topics/Page23';
 import { Page24 } from '../topics/Page24';
-import { MascotCompanion } from '../mascot/MascotCompanion';
 
 export const ContentArea: React.FC = () => {
-  const { currentTopicId } = useAppContext();
+  const { currentTopicId, isChapterCompleted } = useAppContext();
+
+  const pageIndex = roadmap.findIndex((t) => t.id === currentTopicId);
+  const pageNum = pageIndex >= 0 ? pageIndex + 1 : 1;
 
   const renderTopic = () => {
+    if (isChapterCompleted) {
+      return <ChapterCompleteScreen />;
+    }
+
     switch (currentTopicId) {
       case 'page-2':
         return <Page2 />;
@@ -85,20 +95,20 @@ export const ContentArea: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 bg-graph bg-[#F9FAFB] relative overflow-hidden flex flex-col">
+    <div className="flex-1 relative overflow-hidden flex flex-col">
+      <AmbientBackdrop pageNum={isChapterCompleted ? 10 : pageNum} />
       <AnimatePresence mode="wait">
         <motion.div
-          key={currentTopicId}
+          key={isChapterCompleted ? 'chapter-completed' : currentTopicId}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.3, ease: 'easeOut' }}
-          className="absolute inset-0 flex flex-col"
+          transition={{ duration: 0.22, ease: 'easeOut' }}
+          className="relative z-10 flex-1 flex flex-col overflow-hidden"
         >
-          {renderTopic()}
+          <StageScaler>{renderTopic()}</StageScaler>
         </motion.div>
       </AnimatePresence>
-      <MascotCompanion />
     </div>
   );
 };

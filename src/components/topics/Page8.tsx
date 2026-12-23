@@ -1,33 +1,19 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import {
-  CheckCircle2,
-  XCircle,
-  RotateCcw,
-  GripHorizontal,
-  X,
-  Play,
-  Lightbulb,
-  Eye,
-  ChevronRight,
-  Flag,
-  ArrowRight,
-  TrendingUp,
-  TrendingDown,
-} from 'lucide-react';
+import { motion } from 'motion/react';
+import { GripHorizontal, Flag, X, TrendingUp, TrendingDown } from 'lucide-react';
 import { useMascot } from '../../context/MascotContext';
 import { useAppContext } from '../../context/AppContext';
-import { useDoubleTapHandler } from '../../hooks/useTapNavigation';
 import { Mascot3D } from '../mascot/Mascot3D';
 import { MascotMood } from '../mascot/mascotTypes';
+import {
+  LessonStage,
+  LessonTopBar,
+  QuestionHeader,
+  OpenIntroCanvas,
+  BottomActionDock,
+} from '../ui/LessonLayout';
 
-type Page8Stage = 'intro' | 'play' | 'complete';
 type OrderMode = 'asc' | 'desc';
-
-// Canonical reference dimensions that scale proportionally to fit any viewport with zero scroll
-const BOARD_WIDTH = 1040;
-const BOARD_HEIGHT = 590;
-
 const formatNumber = (n: number) => n.toLocaleString('en-IN');
 
 interface OrderLevel {
@@ -38,7 +24,6 @@ interface OrderLevel {
 }
 
 const ORDER_LEVELS: OrderLevel[] = [
-  // 10 Ascending Order Challenges
   {
     id: 1,
     mode: 'asc',
@@ -99,7 +84,6 @@ const ORDER_LEVELS: OrderLevel[] = [
     numbers: [79005, 70905, 70095, 79500, 75900, 75090, 70590, 79050],
     clue: 'Order 70k (70,095 → 70,590 → 70,905), then 75k, then 79k!',
   },
-  // 10 Descending Order Challenges
   {
     id: 11,
     mode: 'desc',
@@ -165,11 +149,10 @@ const ORDER_LEVELS: OrderLevel[] = [
 const NUMBER_LINE_MAX = 80000;
 const AXIS_LEFT = 48;
 const AXIS_RIGHT = 944;
-const AXIS_WIDTH = AXIS_RIGHT - AXIS_LEFT; // 896px
+const AXIS_WIDTH = AXIS_RIGHT - AXIS_LEFT;
 const MAJOR_TICKS = [0, 20000, 40000, 60000, 80000];
 const MINOR_TICKS = [10000, 30000, 50000, 70000];
 
-// 8 slot layout coordinates inside the 992×330 scene
 const SLOT_COUNT = 8;
 const SLOT_WIDTH = 96;
 const TRAIL_LEFT = 46;
@@ -177,10 +160,9 @@ const TRAIL_WIDTH = 900;
 const SLOT_CENTERS_X = Array.from({ length: SLOT_COUNT }, (_, i) =>
   TRAIL_LEFT + SLOT_WIDTH / 2 + i * ((TRAIL_WIDTH - SLOT_WIDTH) / (SLOT_COUNT - 1))
 );
-// Ascending climbs uphill; Descending walks downhill
-const SLOT_TOP_Y_ASC = [154, 148, 142, 136, 130, 124, 118, 112];
-const SLOT_TOP_Y_DESC = [112, 118, 124, 130, 136, 142, 148, 154];
-const SEZY_WIDTH = 62;
+const SLOT_TOP_Y_ASC = [132, 126, 120, 114, 108, 102, 96, 90];
+const SLOT_TOP_Y_DESC = [90, 96, 102, 108, 114, 120, 126, 132];
+const SEZY_WIDTH = 58;
 
 const valueToAxisX = (val: number) =>
   AXIS_LEFT + (Math.max(0, Math.min(NUMBER_LINE_MAX, val)) / NUMBER_LINE_MAX) * AXIS_WIDTH;
@@ -201,31 +183,25 @@ interface ActiveDrag extends DragOrigin {
 
 export const Page8: React.FC = () => {
   const { setMascotVisible, stopTimer } = useMascot();
-  const { revealAnswers, markCompleted, nextTopic, prevTopic } = useAppContext();
+  const { revealAnswers, markCompleted, nextTopic } = useAppContext();
 
-  const [stage, setStage] = useState<Page8Stage>('intro');
-  const viewportRef = useRef<HTMLDivElement | null>(null);
-  const [boardScale, setBoardScale] = useState<number>(1);
+  const [slide, setSlide] = useState(1);
+  const [completedSlides, setCompletedSlides] = useState<number[]>([]);
+  const [showClue, setShowClue] = useState(false);
+  const [showAnswer, setShowAnswer] = useState(false);
 
-  const [levelIdx, setLevelIdx] = useState<number>(0);
+  const [levelIdx, setLevelIdx] = useState(0);
   const [completedIds, setCompletedIds] = useState<number[]>([]);
-
-  // Map of slotIndex (0..7) -> placed number
   const [placed, setPlaced] = useState<Record<number, number>>({});
   const [selectedOrigin, setSelectedOrigin] = useState<DragOrigin | null>(null);
   const [activeDrag, setActiveDrag] = useState<ActiveDrag | null>(null);
   const [hoverTarget, setHoverTarget] = useState<'tray' | number | null>(null);
-  // Live number-line preview when hovering, selecting, or dragging a number
   const [previewNumber, setPreviewNumber] = useState<number | null>(null);
 
-  // Climb & feedback state
   const [climbState, setClimbState] = useState<'idle' | 'climbing' | 'failed' | 'won'>('idle');
-  // -1 = start left, 0..7 = standing over slot i
-  const [sezyStep, setSezyStep] = useState<number>(-1);
+  const [sezyStep, setSezyStep] = useState(-1);
   const [wrongSlotIndices, setWrongSlotIndices] = useState<number[]>([]);
-  const [feedbackMsg, setFeedbackMsg] = useState<string>('');
-  const [showClue, setShowClue] = useState<boolean>(false);
-  const [showAnswer, setShowAnswer] = useState<boolean>(false);
+  const [feedbackMsg, setFeedbackMsg] = useState('');
 
   const slotRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const trayRef = useRef<HTMLDivElement | null>(null);
@@ -236,83 +212,35 @@ export const Page8: React.FC = () => {
     climbTimersRef.current = [];
   }, []);
 
-  // Hide corner MascotCompanion so only Page 8's trail Sezy renders
   useEffect(() => {
     setMascotVisible(false);
     stopTimer();
     return () => {
       clearClimbTimers();
       stopTimer();
-      setMascotVisible(true);
     };
   }, [setMascotVisible, stopTimer, clearClimbTimers]);
-
-  // Auto-scale canonical board cleanly to viewport
-  useEffect(() => {
-    const el = viewportRef.current;
-    if (!el) return;
-
-    const updateScale = () => {
-      const rect = el.getBoundingClientRect();
-      const padX = rect.width < 500 ? 12 : 24;
-      const padY = rect.height < 420 ? 10 : 18;
-      const availW = Math.max(200, rect.width - padX);
-      const availH = Math.max(160, rect.height - padY);
-      const nextScale = Math.min(availW / BOARD_WIDTH, availH / BOARD_HEIGHT, 1.18);
-      setBoardScale(nextScale);
-    };
-
-    updateScale();
-    const ro = new ResizeObserver(updateScale);
-    ro.observe(el);
-    window.addEventListener('resize', updateScale);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener('resize', updateScale);
-    };
-  }, [stage]);
-
-  // Teacher Mode "Reveal Answers" toggle shows the Answer sky ribbon without auto-filling
-  useEffect(() => {
-    if (!revealAnswers) return;
-    if (stage === 'play') {
-      setShowClue(false);
-      setShowAnswer(true);
-    }
-  }, [revealAnswers, stage]);
-
-  useEffect(() => {
-    if (stage === 'complete') {
-      markCompleted('page-8');
-    }
-  }, [stage, markCompleted]);
 
   const currentLevel = ORDER_LEVELS[levelIdx];
   const isAsc = currentLevel.mode === 'asc';
   const slotTopY = isAsc ? SLOT_TOP_Y_ASC : SLOT_TOP_Y_DESC;
-  const expectedSorted = [...currentLevel.numbers].sort((a, b) =>
-    isAsc ? a - b : b - a
-  );
+  const expectedSorted = [...currentLevel.numbers].sort((a, b) => (isAsc ? a - b : b - a));
 
   const placedValuesSet = new Set(Object.values(placed));
   const availableTrayNumbers = currentLevel.numbers.filter((n) => !placedValuesSet.has(n));
   const allFilled = Object.keys(placed).length === SLOT_COUNT;
   const answerRibbonText = expectedSorted.map(formatNumber).join(isAsc ? ' < ' : ' > ');
-
-  // Active number highlighted on the 0–80,000 Number Line
   const activeAxisNumber = activeDrag?.value ?? selectedOrigin?.value ?? previewNumber;
 
   const applyMove = useCallback(
     (origin: DragOrigin, destination: 'tray' | number) => {
       if (climbState === 'climbing' || climbState === 'won') return;
-
       setWrongSlotIndices([]);
       setFeedbackMsg('');
       if (climbState === 'failed') {
         setClimbState('idle');
         setSezyStep(-1);
       }
-
       if (destination === 'tray') {
         if (origin.source === 'slot' && origin.slotIndex !== undefined) {
           setPlaced((prev) => {
@@ -323,25 +251,16 @@ export const Page8: React.FC = () => {
         }
         return;
       }
-
       if (destination < 0 || destination >= SLOT_COUNT) return;
-
       if (origin.source === 'tray') {
-        setPlaced((prev) => ({
-          ...prev,
-          [destination]: origin.value,
-        }));
-      } else if (origin.source === 'slot' && origin.slotIndex !== undefined) {
-        if (origin.slotIndex === destination) return;
+        setPlaced((prev) => ({ ...prev, [destination]: origin.value }));
+      } else if (origin.source === 'slot' && origin.slotIndex !== undefined && origin.slotIndex !== destination) {
         setPlaced((prev) => {
           const next = { ...prev };
           const existingAtTarget = prev[destination];
           next[destination] = origin.value;
-          if (existingAtTarget !== undefined) {
-            next[origin.slotIndex!] = existingAtTarget;
-          } else {
-            delete next[origin.slotIndex!];
-          }
+          if (existingAtTarget !== undefined) next[origin.slotIndex!] = existingAtTarget;
+          else delete next[origin.slotIndex!];
           return next;
         });
       }
@@ -364,7 +283,6 @@ export const Page8: React.FC = () => {
         return i;
       }
     }
-
     const trayEl = trayRef.current;
     if (trayEl) {
       const rect = trayEl.getBoundingClientRect();
@@ -377,52 +295,27 @@ export const Page8: React.FC = () => {
         return 'tray';
       }
     }
-
     return null;
   }, []);
 
-  // Global pointer drag listeners
   useEffect(() => {
     if (!activeDrag) return;
-
     const handlePointerMove = (e: PointerEvent) => {
       const dx = e.clientX - activeDrag.startX;
       const dy = e.clientY - activeDrag.startY;
       const moved = activeDrag.hasMoved || Math.hypot(dx, dy) > 6;
-
-      setActiveDrag((prev) =>
-        prev
-          ? {
-              ...prev,
-              currentX: e.clientX,
-              currentY: e.clientY,
-              hasMoved: moved,
-            }
-          : null
-      );
-
-      if (moved) {
-        setHoverTarget(hitTestTarget(e.clientX, e.clientY));
-      }
+      setActiveDrag((prev) => (prev ? { ...prev, currentX: e.clientX, currentY: e.clientY, hasMoved: moved } : null));
+      if (moved) setHoverTarget(hitTestTarget(e.clientX, e.clientY));
     };
-
     const handlePointerUp = (e: PointerEvent) => {
       if (activeDrag.hasMoved) {
         const target = hitTestTarget(e.clientX, e.clientY);
-        if (typeof target === 'number') {
-          applyMove(activeDrag, target);
-        } else if (target === 'tray' || activeDrag.source === 'slot') {
-          applyMove(activeDrag, 'tray');
-        }
+        if (typeof target === 'number') applyMove(activeDrag, target);
+        else if (target === 'tray' || activeDrag.source === 'slot') applyMove(activeDrag, 'tray');
         setSelectedOrigin(null);
       } else {
-        // Short tap -> tap-to-select / tap-to-swap fallback
         if (!selectedOrigin) {
-          setSelectedOrigin({
-            source: activeDrag.source,
-            slotIndex: activeDrag.slotIndex,
-            value: activeDrag.value,
-          });
+          setSelectedOrigin({ source: activeDrag.source, slotIndex: activeDrag.slotIndex, value: activeDrag.value });
         } else if (
           selectedOrigin.source === activeDrag.source &&
           selectedOrigin.slotIndex === activeDrag.slotIndex &&
@@ -433,18 +326,12 @@ export const Page8: React.FC = () => {
           applyMove(selectedOrigin, activeDrag.slotIndex);
           setSelectedOrigin(null);
         } else {
-          setSelectedOrigin({
-            source: activeDrag.source,
-            slotIndex: activeDrag.slotIndex,
-            value: activeDrag.value,
-          });
+          setSelectedOrigin({ source: activeDrag.source, slotIndex: activeDrag.slotIndex, value: activeDrag.value });
         }
       }
-
       setActiveDrag(null);
       setHoverTarget(null);
     };
-
     window.addEventListener('pointermove', handlePointerMove);
     window.addEventListener('pointerup', handlePointerUp);
     window.addEventListener('pointercancel', handlePointerUp);
@@ -470,35 +357,8 @@ export const Page8: React.FC = () => {
     });
   };
 
-  const handleEmptySlotClick = (e: React.MouseEvent, slotIndex: number) => {
-    e.stopPropagation();
-    if (climbState === 'climbing' || climbState === 'won') return;
-    if (!selectedOrigin) return;
-    applyMove(selectedOrigin, slotIndex);
-    setSelectedOrigin(null);
-  };
-
-  const handleTrayAreaClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (climbState === 'climbing' || climbState === 'won') return;
-    if (selectedOrigin && selectedOrigin.source === 'slot') {
-      applyMove(selectedOrigin, 'tray');
-      setSelectedOrigin(null);
-    }
-  };
-
-  const handleRemoveFromSlot = (e: React.MouseEvent, slotIndex: number) => {
-    e.stopPropagation();
-    if (climbState === 'climbing' || climbState === 'won') return;
-    setSelectedOrigin(null);
-    applyMove({ source: 'slot', slotIndex, value: placed[slotIndex] }, 'tray');
-  };
-
-  // Validate order & animate Sezy walking the trail!
-  const handleCheckOrder = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleCheckOrder = () => {
     if (!allFilled || climbState === 'climbing' || climbState === 'won') return;
-
     clearClimbTimers();
     setSelectedOrigin(null);
     setWrongSlotIndices([]);
@@ -507,13 +367,11 @@ export const Page8: React.FC = () => {
 
     const wrongIndices: number[] = [];
     for (let i = 0; i < SLOT_COUNT; i++) {
-      if (placed[i] !== expectedSorted[i]) {
-        wrongIndices.push(i);
-      }
+      if (placed[i] !== expectedSorted[i]) wrongIndices.push(i);
     }
 
     if (wrongIndices.length === 0) {
-      const stepDelay = 190;
+      const stepDelay = 175;
       for (let step = 0; step < SLOT_COUNT; step++) {
         const id = window.setTimeout(() => {
           setSezyStep(step);
@@ -524,29 +382,29 @@ export const Page8: React.FC = () => {
             );
             setFeedbackMsg(
               isAsc
-                ? 'Awesome! Every number is arranged in ascending order!'
+                ? 'Awesome! Every number is arranged in increasing order!'
                 : 'Awesome! Every number is arranged in descending order!'
             );
+            if (levelIdx === ORDER_LEVELS.length - 1) {
+              setCompletedSlides((prev) => (prev.includes(2) ? prev : [...prev, 2]));
+              markCompleted('page-8');
+            }
           }
         }, step * stepDelay + 60);
         climbTimersRef.current.push(id);
       }
     } else {
       const firstWrong = wrongIndices[0];
-      const stepDelay = 180;
+      const stepDelay = 165;
       for (let step = 0; step <= firstWrong; step++) {
         const id = window.setTimeout(() => {
           setSezyStep(step);
           if (step === firstWrong) {
             setWrongSlotIndices(wrongIndices);
             setClimbState('failed');
-            setFeedbackMsg(
-              'Some red tiles are out of order — hover any number to see its spot on the number line, then drag to swap!'
-            );
-            const resetStepTimer = window.setTimeout(() => {
-              setSezyStep(-1);
-            }, 680);
-            climbTimersRef.current.push(resetStepTimer);
+            setFeedbackMsg('Red tiles are out of order — hover any tile to check its spot on the number line, then swap!');
+            const resetTimer = window.setTimeout(() => setSezyStep(-1), 650);
+            climbTimersRef.current.push(resetTimer);
           }
         }, step * stepDelay + 60);
         climbTimersRef.current.push(id);
@@ -570,67 +428,20 @@ export const Page8: React.FC = () => {
     [clearClimbTimers]
   );
 
-  const handleNextLevel = useCallback(() => {
-    if (levelIdx < ORDER_LEVELS.length - 1) {
-      selectLevel(levelIdx + 1);
-    } else {
-      clearClimbTimers();
-      setStage('complete');
-    }
-  }, [levelIdx, selectLevel, clearClimbTimers]);
-
-  const handleReset = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    clearClimbTimers();
-    setPlaced({});
-    setSelectedOrigin(null);
-    setWrongSlotIndices([]);
-    setFeedbackMsg('');
-    setClimbState('idle');
-    setSezyStep(-1);
-  };
-
-  const handleReplayAll = () => {
-    setCompletedIds([]);
-    selectLevel(0);
-    setStage('intro');
-  };
-
-  const handleStageTap = () => {
-    if (stage === 'intro') {
+  const handleReset = () => {
+    setShowClue(false);
+    setShowAnswer(false);
+    if (slide === 1) {
       selectLevel(0);
-      setStage('play');
-    } else if (stage === 'play') {
-      handleNextLevel();
-    } else if (stage === 'complete') {
-      nextTopic();
+      setCompletedIds([]);
+      setCompletedSlides([]);
+    } else {
+      selectLevel(levelIdx);
     }
   };
 
-  const handleStageBack = () => {
-    if (stage === 'complete') {
-      selectLevel(ORDER_LEVELS.length - 1);
-      setStage('play');
-    } else if (stage === 'play') {
-      if (levelIdx > 0) {
-        selectLevel(levelIdx - 1);
-      } else {
-        clearClimbTimers();
-        setStage('intro');
-      }
-    } else if (stage === 'intro') {
-      prevTopic();
-    }
-  };
-
-  const handleRootTap = useDoubleTapHandler(handleStageTap, handleStageBack);
-
-  // Sezy position follows the trail along the 8 slots
-  const sezyX =
-    sezyStep < 0 ? 4 : SLOT_CENTERS_X[sezyStep] - SEZY_WIDTH / 2;
-  const sezyTopY =
-    sezyStep < 0 ? (isAsc ? 96 : 64) : slotTopY[sezyStep] - 66;
-
+  const sezyX = sezyStep < 0 ? 4 : SLOT_CENTERS_X[sezyStep] - SEZY_WIDTH / 2;
+  const sezyTopY = sezyStep < 0 ? (isAsc ? 78 : 48) : slotTopY[sezyStep] - 60;
   const sezyMood: MascotMood =
     climbState === 'won'
       ? 'dance'
@@ -640,364 +451,186 @@ export const Page8: React.FC = () => {
       ? 'happy'
       : 'curious';
 
+  const effectiveShowAnswer = showAnswer || revealAnswers;
+
+  let statusText = 'Tap Start Game to arrange numbers on the 0–80,000 number line (10 Ascending + 10 Descending).';
+  let statusTone: 'neutral' | 'success' | 'error' = 'neutral';
+  let actionLabel = 'Start Game';
+  let onAction = () => {
+    setCompletedSlides((prev) => (prev.includes(1) ? prev : [...prev, 1]));
+    setSlide(2);
+  };
+  let onPrevious: (() => void) | undefined = undefined;
+  let actionDisabled = false;
+
+  if (slide === 2) {
+    onPrevious = () => {
+      if (levelIdx > 0) selectLevel(levelIdx - 1);
+      else setSlide(1);
+    };
+
+    if (climbState === 'won') {
+      statusTone = 'success';
+      statusText = feedbackMsg;
+      if (levelIdx < ORDER_LEVELS.length - 1) {
+        actionLabel = 'Next Step';
+        onAction = () => selectLevel(levelIdx + 1);
+      } else {
+        actionLabel = 'Next Page';
+        onAction = () => {
+          markCompleted('page-8');
+          nextTopic();
+        };
+      }
+    } else if (climbState === 'failed') {
+      statusTone = 'error';
+      statusText = feedbackMsg;
+      actionLabel = isAsc ? 'Let Sezy Climb' : 'Let Sezy Walk';
+      onAction = handleCheckOrder;
+      actionDisabled = !allFilled;
+    } else if (climbState === 'climbing') {
+      statusText = 'Sezy is walking along your number trail...';
+      actionLabel = 'Walking...';
+      onAction = () => {};
+      actionDisabled = true;
+    } else {
+      statusText = allFilled
+        ? `All 8 numbers placed! Tap ${isAsc ? 'Let Sezy Climb' : 'Let Sezy Walk'} to check.`
+        : `Hover any number to preview it on the 0–80,000 line · drag to place (${Object.keys(placed).length}/${SLOT_COUNT}).`;
+      actionLabel = allFilled
+        ? isAsc
+          ? 'Let Sezy Climb'
+          : 'Let Sezy Walk'
+        : levelIdx < ORDER_LEVELS.length - 1
+        ? 'Next Step'
+        : 'Next Page';
+      onAction = allFilled
+        ? handleCheckOrder
+        : levelIdx < ORDER_LEVELS.length - 1
+        ? () => selectLevel(levelIdx + 1)
+        : nextTopic;
+    }
+  }
+
   return (
-    <div
-      ref={viewportRef}
-      onClick={handleRootTap}
-      className={`w-full h-full flex flex-col items-center justify-center relative select-none overflow-hidden bg-gradient-to-b from-[#CBEBFF] via-[#E6F5FF] to-[#F4FAFF] ${
-        stage !== 'complete' ? 'cursor-pointer' : ''
-      }`}
-    >
-      {/* FULL-BLEED OPEN-SKY & RISING MOUNTAIN TRAIL WORLD BACKGROUND */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-        <div className="absolute -top-12 right-20 w-48 h-48 rounded-full bg-amber-100/75 blur-2xl" />
+    <LessonStage>
+      <LessonTopBar
+        topicId="page-8"
+        subtitle={
+          slide === 1
+            ? 'Introduction'
+            : `${isAsc ? 'Ascending' : 'Descending'} · ${levelIdx + 1} of ${ORDER_LEVELS.length}`
+        }
+        totalSlides={2}
+        currentSlide={slide}
+        completedSlides={completedSlides}
+        onSelectSlide={(s) => {
+          clearClimbTimers();
+          setSlide(s);
+          setShowClue(false);
+          setShowAnswer(false);
+        }}
+        clueText={currentLevel.clue}
+        answerText={`Correct order: ${answerRibbonText}`}
+        showClue={showClue}
+        showAnswer={effectiveShowAnswer}
+        onToggleClue={() => setShowClue((p) => !p)}
+        onToggleAnswer={() => setShowAnswer((p) => !p)}
+        onReset={handleReset}
+      />
 
-        {/* Daylight Clouds */}
-        <svg
-          viewBox="0 0 1440 300"
-          preserveAspectRatio="xMidYMin slice"
-          className="absolute top-0 left-0 w-full h-[44%]"
-        >
-          <g fill="#FFFFFF" fillOpacity="0.88">
-            <rect x="85" y="48" width="114" height="28" rx="14" />
-            <circle cx="122" cy="48" r="22" />
-            <circle cx="156" cy="42" r="26" />
-          </g>
-          <g fill="#FFFFFF" fillOpacity="0.72">
-            <rect x="520" y="30" width="92" height="22" rx="11" />
-            <circle cx="552" cy="30" r="18" />
-            <circle cx="578" cy="26" r="20" />
-          </g>
-          <g fill="#FFFFFF" fillOpacity="0.86">
-            <rect x="1150" y="56" width="128" height="30" rx="15" />
-            <circle cx="1188" cy="54" r="24" />
-            <circle cx="1226" cy="48" r="28" />
-          </g>
-        </svg>
-
-        {/* Rising Mountain Silhouettes (Low on Left -> High on Right for Increasing Order!) */}
-        <svg
-          viewBox="0 0 1440 420"
-          preserveAspectRatio="none"
-          className="absolute bottom-0 left-0 w-full h-[62%]"
-        >
-          <path
-            d="M 0 215 L 260 158 L 520 185 L 860 102 L 1160 124 L 1440 48 L 1440 420 L 0 420 Z"
-            fill="#BAE6FD"
-            fillOpacity="0.42"
-          />
-          <path
-            d="M 0 232 Q 360 188 760 170 T 1440 112 L 1440 420 L 0 420 Z"
-            fill="#BBF7D0"
-            fillOpacity="0.62"
-          />
-          <path
-            d="M 0 264 Q 420 236 860 214 T 1440 176 L 1440 420 L 0 420 Z"
-            fill="#86EFAC"
-            fillOpacity="0.52"
-          />
-        </svg>
-      </div>
-
-      <AnimatePresence mode="wait">
-        {/* STAGE 1: ASCENDING & DESCENDING EXPLANATION INTRO */}
-        {stage === 'intro' && (
-          <motion.div
-            key="order-intro"
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96 }}
-            transition={{ duration: 0.28, ease: 'easeOut' }}
-            className="relative z-10 w-full max-w-4xl mx-auto flex flex-col items-center justify-center text-center px-6"
-          >
-            <div className="mb-2">
-              <Mascot3D mood="wave" width={120} height={128} />
-            </div>
-
-            <h1 className="text-3xl sm:text-5xl font-bold text-slate-900 tracking-tight leading-tight mb-2 text-balance">
-              Learn <span className="text-blue-600">Ascending</span> &amp;{' '}
-              <span className="text-indigo-600">Descending</span> Order
-            </h1>
-
-            <p className="text-sm sm:text-base text-slate-700 max-w-2xl mb-5">
-              We can arrange numbers from <strong className="text-slate-900">smallest to largest</strong> or from{' '}
-              <strong className="text-slate-900">largest to smallest</strong> using the{' '}
-              <strong className="text-slate-900 tabular-nums whitespace-nowrap">0 – 80,000</strong> number line!
-            </p>
-
-            {/* Clear Side-by-Side Concept Cards */}
-            <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6 text-left">
-              <div className="rounded-2xl bg-white/95 border-2 border-blue-200 p-4 shadow-xs">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-bold">
-                    <TrendingUp size={14} />
-                    Ascending (Increasing)
-                  </span>
-                  <span className="text-xs font-bold text-blue-600">Smallest → Largest</span>
+      {slide === 1 && (
+        <OpenIntroCanvas
+          badgeText="Let Us Do · Q3 · Book p. 6"
+          title="Increasing & Decreasing Order"
+          description="Use the 0 to 80,000 number line to compare and arrange numbers in increasing (smallest to largest) and decreasing (largest to smallest) order!"
+          mascotMood="wave"
+          visual={
+            <div className="flex flex-col gap-3 min-w-[260px]">
+              <div className="rounded-2xl bg-white/95 border border-blue-200 p-3.5">
+                <div className="flex items-center gap-1.5 text-sm font-bold text-blue-700 mb-2">
+                  <TrendingUp size={15} />
+                  <span>Increasing (Smallest → Largest)</span>
                 </div>
-                <p className="text-xs sm:text-sm text-slate-600 mb-3">
-                  Like climbing <strong className="text-slate-900">UP</strong> stairs — numbers grow bigger at every step (<strong className="text-blue-700">&lt;</strong>).
-                </p>
-                <div className="flex items-end justify-center gap-2 pt-1 tabular-nums">
-                  {[
-                    { v: '120', h: 'h-7' },
-                    { v: '450', h: 'h-9' },
-                    { v: '1,200', h: 'h-11' },
-                    { v: '5,000', h: 'h-14' },
-                  ].map((item, i) => (
-                    <React.Fragment key={item.v}>
-                      {i > 0 && <span className="text-blue-500 font-extrabold text-sm self-center">&lt;</span>}
-                      <div className={`${item.h} px-2.5 rounded-lg bg-blue-50 border border-blue-200 text-blue-800 font-bold text-xs flex items-center justify-center`}>
-                        {item.v}
-                      </div>
-                    </React.Fragment>
-                  ))}
+                <div className="flex items-center gap-1.5 text-sm font-bold text-slate-800 tabular-nums">
+                  <span className="px-2 py-1 rounded bg-blue-50">120</span>
+                  <span>&lt;</span>
+                  <span className="px-2 py-1 rounded bg-blue-50">450</span>
+                  <span>&lt;</span>
+                  <span className="px-2 py-1 rounded bg-blue-50">1,200</span>
+                  <span>&lt;</span>
+                  <span className="px-2 py-1 rounded bg-blue-50">5,000</span>
                 </div>
               </div>
-
-              <div className="rounded-2xl bg-white/95 border-2 border-indigo-200 p-4 shadow-xs">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold">
-                    <TrendingDown size={14} />
-                    Descending (Decreasing)
-                  </span>
-                  <span className="text-xs font-bold text-indigo-600">Largest → Smallest</span>
+              <div className="rounded-2xl bg-white/95 border border-indigo-200 p-3.5">
+                <div className="flex items-center gap-1.5 text-sm font-bold text-indigo-700 mb-2">
+                  <TrendingDown size={15} />
+                  <span>Decreasing (Largest → Smallest)</span>
                 </div>
-                <p className="text-xs sm:text-sm text-slate-600 mb-3">
-                  Like walking <strong className="text-slate-900">DOWN</strong> stairs — numbers get smaller at every step (<strong className="text-indigo-700">&gt;</strong>).
-                </p>
-                <div className="flex items-end justify-center gap-2 pt-1 tabular-nums">
-                  {[
-                    { v: '5,000', h: 'h-14' },
-                    { v: '1,200', h: 'h-11' },
-                    { v: '450', h: 'h-9' },
-                    { v: '120', h: 'h-7' },
-                  ].map((item, i) => (
-                    <React.Fragment key={item.v}>
-                      {i > 0 && <span className="text-indigo-500 font-extrabold text-sm self-center">&gt;</span>}
-                      <div className={`${item.h} px-2.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-800 font-bold text-xs flex items-center justify-center`}>
-                        {item.v}
-                      </div>
-                    </React.Fragment>
-                  ))}
+                <div className="flex items-center gap-1.5 text-sm font-bold text-slate-800 tabular-nums">
+                  <span className="px-2 py-1 rounded bg-indigo-50">5,000</span>
+                  <span>&gt;</span>
+                  <span className="px-2 py-1 rounded bg-indigo-50">1,200</span>
+                  <span>&gt;</span>
+                  <span className="px-2 py-1 rounded bg-indigo-50">450</span>
+                  <span>&gt;</span>
+                  <span className="px-2 py-1 rounded bg-indigo-50">120</span>
                 </div>
               </div>
             </div>
+          }
+        />
+      )}
 
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                selectLevel(0);
-                setStage('play');
-              }}
-              className="inline-flex items-center gap-2 px-7 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-base transition-colors cursor-pointer shadow-xs"
-            >
-              <Play size={16} />
-              <span>Start 20 Challenges (10 Asc + 10 Desc)</span>
-            </button>
-          </motion.div>
-        )}
-
-        {/* STAGE 2: OPEN-WORLD ASCENDING / DESCENDING TRAIL & LIVE NUMBER LINE GAME */}
-        {stage === 'play' && (
-          <motion.div
-            key={`order-play-${currentLevel.id}`}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25, ease: 'easeOut' }}
-            className="relative z-10 overflow-visible shrink-0"
-            style={{
-              width: BOARD_WIDTH * boardScale,
-              height: BOARD_HEIGHT * boardScale,
-            }}
-          >
-            <div
-              style={{
-                width: BOARD_WIDTH,
-                height: BOARD_HEIGHT,
-                transform: `scale(${boardScale})`,
-                transformOrigin: 'top left',
-              }}
-              className="absolute top-0 left-0 flex flex-col justify-between px-6 py-3"
-            >
-              {/* TOP FLOATING SKY HUD */}
-              <div className="relative z-30 flex items-start justify-between gap-3 shrink-0">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 mb-1">
-                    <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                        isAsc
-                          ? 'bg-blue-50 border-blue-200 text-blue-700'
-                          : 'bg-indigo-50 border-indigo-200 text-indigo-700'
-                      }`}
-                    >
-                      {isAsc ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
-                      {isAsc ? 'Ascending' : 'Descending'} · {levelIdx + 1}/{ORDER_LEVELS.length}
-                    </span>
-
-                    <div
-                      onClick={(e) => e.stopPropagation()}
-                      className="flex flex-wrap items-center gap-1 cursor-default"
-                    >
-                      {ORDER_LEVELS.map((lvl, idx) => {
-                        const isDone = completedIds.includes(lvl.id);
-                        const isCurrent = idx === levelIdx;
-                        const isLvlAsc = lvl.mode === 'asc';
-                        return (
-                          <button
-                            key={lvl.id}
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              selectLevel(idx);
-                            }}
-                            title={`Challenge ${lvl.id} (${isLvlAsc ? 'Ascending' : 'Descending'})`}
-                            className={`w-5 h-5 rounded-md text-[10px] font-bold tabular-nums transition-colors cursor-pointer ${
-                              isCurrent
-                                ? isLvlAsc
-                                  ? 'bg-blue-600 text-white'
-                                  : 'bg-indigo-600 text-white'
-                                : isDone
-                                ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                                : isLvlAsc
-                                ? 'bg-white/85 hover:bg-white text-slate-600 border border-sky-200'
-                                : 'bg-indigo-50/80 hover:bg-white text-indigo-700 border border-indigo-200'
-                            }`}
-                          >
-                            {lvl.id}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                  <h1 className="text-xl font-bold text-slate-900 tracking-tight leading-tight">
-                    {isAsc
-                      ? 'Arrange the numbers in ascending order (Smallest → Largest)'
-                      : 'Arrange the numbers in descending order (Largest → Smallest)'}
-                  </h1>
-                </div>
-
-                {/* Clue, Answer (ribbon only!) & Clear Actions */}
-                <div
-                  onClick={(e) => e.stopPropagation()}
-                  className="flex items-center gap-2 cursor-default pt-0.5 shrink-0"
-                >
+      {slide === 2 && (
+        <>
+          <div className="flex items-center justify-between gap-3 shrink-0">
+            <QuestionHeader>
+              {levelIdx === 0
+                ? 'Arrange the following numbers in increasing order. You may use the number line.'
+                : isAsc
+                ? 'Arrange the numbers in ascending order (Smallest → Largest).'
+                : 'Arrange the numbers in descending order (Largest → Smallest).'}
+            </QuestionHeader>
+            <div className="flex items-center gap-1 shrink-0">
+              {ORDER_LEVELS.map((lvl, idx) => {
+                const isDone = completedIds.includes(lvl.id);
+                const isCurrent = idx === levelIdx;
+                const isLvlAsc = lvl.mode === 'asc';
+                return (
                   <button
+                    key={lvl.id}
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setShowClue((prev) => {
-                        const next = !prev;
-                        if (next) setShowAnswer(false);
-                        return next;
-                      });
-                    }}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
-                      showClue
-                        ? 'bg-amber-50 border-amber-300 text-amber-900'
-                        : 'bg-white/90 hover:bg-white border-sky-200 text-slate-700'
+                    onClick={() => selectLevel(idx)}
+                    title={`Challenge ${lvl.id} (${isLvlAsc ? 'Ascending' : 'Descending'})`}
+                    className={`w-6 h-6 rounded-full text-xs font-bold tabular-nums transition-colors cursor-pointer ${
+                      isCurrent
+                        ? isLvlAsc
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-indigo-600 text-white'
+                        : isDone
+                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                        : 'bg-white/90 hover:bg-white text-slate-600 border border-slate-200'
                     }`}
                   >
-                    <Lightbulb size={14} />
-                    <span>{showClue ? 'Hide Clue' : 'Clue'}</span>
+                    {lvl.id}
                   </button>
+                );
+              })}
+            </div>
+          </div>
 
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setShowAnswer((prev) => {
-                        const next = !prev;
-                        if (next) setShowClue(false);
-                        return next;
-                      });
-                    }}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
-                      showAnswer
-                        ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                        : 'bg-white/90 hover:bg-white border-sky-200 text-slate-700'
-                    }`}
-                  >
-                    <Eye size={14} />
-                    <span>{showAnswer ? 'Hide Answer' : 'Answer'}</span>
-                  </button>
-
-                  {Object.keys(placed).length > 0 && climbState !== 'won' && (
-                    <button
-                      type="button"
-                      onClick={handleReset}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/90 hover:bg-white border border-sky-200 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
-                    >
-                      <RotateCcw size={14} />
-                      <span>Clear</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* MIDDLE OPEN-AIR ASCENDING TRAIL + INTERACTIVE 0–80,000 NUMBER LINE (EXACT 992×330) */}
-              <div className="relative h-[330px] shrink-0 w-full">
-                {/* Floating Sky Clue / Answer Ribbon */}
-                <AnimatePresence mode="wait">
-                  {showClue && (
-                    <motion.div
-                      key="order-clue"
-                      initial={{ opacity: 0, y: -6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -6 }}
-                      onClick={(e) => e.stopPropagation()}
-                      className="absolute top-0 left-1/2 -translate-x-1/2 z-30 px-4 py-1.5 rounded-xl bg-amber-50/95 border border-amber-300 text-amber-950 text-xs font-semibold whitespace-nowrap cursor-default"
-                    >
-                      Clue: {currentLevel.clue}
-                    </motion.div>
-                  )}
-
-                  {showAnswer && (
-                    <motion.div
-                      key="order-answer"
-                      initial={{ opacity: 0, y: -6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -6 }}
-                      onClick={(e) => e.stopPropagation()}
-                      className="absolute top-0 left-1/2 -translate-x-1/2 z-30 px-4 py-1.5 rounded-xl bg-emerald-50/95 border border-emerald-300 text-emerald-950 text-xs font-semibold whitespace-nowrap tabular-nums cursor-default"
-                    >
-                      Answer:{' '}
-                      <span className="font-bold text-emerald-800">{answerRibbonText}</span>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                {/* Full-Bleed Meadow Floor + Crisp 0–80,000 Number Line + Live Locator Pins SVG */}
+          <div className="flex-1 min-h-0 flex flex-col justify-between gap-2.5">
+            {/* Trail & 0-80,000 Number Line Scene */}
+            <div className="relative flex-1 min-h-[280px] rounded-2xl overflow-hidden border border-sky-200 bg-gradient-to-b from-[#CBEBFF] via-[#E6F5FF] to-[#DCFCE7] flex items-center justify-center">
+              <div className="relative w-[992px] h-[296px] shrink-0">
                 <svg
-                  viewBox="0 0 992 330"
+                  viewBox="0 0 992 296"
                   className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
                   aria-hidden="true"
                 >
-                  {/* Full-Width Rising Meadow Slope Connecting Seamlessly Edge-to-Edge */}
                   <path
-                    d="M -1800 226 L 0 226 L 992 184 L 2800 184 L 2800 900 L -1800 900 Z"
-                    fill="#4ADE80"
-                    fillOpacity="0.42"
-                  />
-                  <path
-                    d="M -1800 246 L 2800 246 L 2800 900 L -1800 900 Z"
-                    fill="#DCFCE7"
-                    fillOpacity="0.88"
-                  />
-                  <line
-                    x1="-1800"
-                    y1="246"
-                    x2="2800"
-                    y2="246"
-                    stroke="#86EFAC"
-                    strokeWidth="2"
-                  />
-
-                  {/* Gentle Stone Path Ribbon Behind the 8 Slots */}
-                  <path
-                    d={`M ${SLOT_CENTERS_X[0]} ${slotTopY[0] + 30} L ${SLOT_CENTERS_X[7]} ${slotTopY[7] + 30}`}
+                    d={`M ${SLOT_CENTERS_X[0]} ${slotTopY[0] + 28} L ${SLOT_CENTERS_X[7]} ${slotTopY[7] + 28}`}
                     fill="none"
                     stroke="#CBD5E1"
                     strokeWidth="12"
@@ -1005,7 +638,7 @@ export const Page8: React.FC = () => {
                     opacity="0.7"
                   />
                   <path
-                    d={`M ${SLOT_CENTERS_X[0]} ${slotTopY[0] + 30} L ${SLOT_CENTERS_X[7]} ${slotTopY[7] + 30}`}
+                    d={`M ${SLOT_CENTERS_X[0]} ${slotTopY[0] + 28} L ${SLOT_CENTERS_X[7]} ${slotTopY[7] + 28}`}
                     fill="none"
                     stroke="#FFFFFF"
                     strokeWidth="3"
@@ -1014,143 +647,108 @@ export const Page8: React.FC = () => {
                     opacity="0.85"
                   />
 
-                  {/* Crisp Interactive Number Line (0 -> 20,000 -> 40,000 -> 60,000 -> 80,000) */}
-                  <g>
-                    {/* Main Horizontal Axis Line */}
-                    <line
-                      x1={AXIS_LEFT}
-                      y1="274"
-                      x2={AXIS_RIGHT}
-                      y2="274"
-                      stroke="#1E293B"
-                      strokeWidth="3"
-                      strokeLinecap="round"
-                    />
-
-                    {/* Subtle 10,000 Halfway Ticks */}
-                    {MINOR_TICKS.map((tick) => {
-                      const tx = valueToAxisX(tick);
-                      return (
-                        <line
-                          key={tick}
-                          x1={tx}
-                          y1="266"
-                          x2={tx}
-                          y2="282"
-                          stroke="#64748B"
-                          strokeWidth="1.6"
-                          strokeLinecap="round"
-                        />
-                      );
-                    })}
-
-                    {/* Major 20,000 Ticks + Bold Labels (Matching NCERT Screenshot) */}
-                    {MAJOR_TICKS.map((tick) => {
-                      const tx = valueToAxisX(tick);
-                      return (
-                        <g key={tick}>
-                          <line
-                            x1={tx}
-                            y1="258"
-                            x2={tx}
-                            y2="290"
-                            stroke="#0F172A"
-                            strokeWidth="2.8"
-                            strokeLinecap="round"
-                          />
-                          <text
-                            x={tx}
-                            y="314"
-                            textAnchor="middle"
-                            fontSize="16"
-                            fontWeight="700"
-                            fill="#0F172A"
-                            style={{ fontVariantNumeric: 'tabular-nums' }}
-                          >
-                            {formatNumber(tick)}
-                          </text>
-                        </g>
-                      );
-                    })}
-
-                    {/* Placed Numbers Plotted as Live Dots on the Number Line */}
-                    {Object.entries(placed).map(([slotKey, rawVal]) => {
-                      const slotIdx = Number(slotKey);
-                      const val = Number(rawVal);
-                      const px = valueToAxisX(val);
-                      const isWrong = wrongSlotIndices.includes(slotIdx);
-                      const isWon = climbState === 'won';
-                      return (
-                        <g key={`pin-${slotIdx}-${val}`}>
-                          <line
-                            x1={px}
-                            y1="252"
-                            x2={px}
-                            y2="274"
-                            stroke={isWon ? '#059669' : isWrong ? '#E11D48' : '#4F46E5'}
-                            strokeWidth="2"
-                            strokeOpacity="0.6"
-                          />
-                          <circle
-                            cx={px}
-                            cy="274"
-                            r="6"
-                            fill={isWon ? '#10B981' : isWrong ? '#F43F5E' : '#4F46E5'}
-                            stroke="#FFFFFF"
-                            strokeWidth="2"
-                          />
-                        </g>
-                      );
-                    })}
-
-                    {/* Live Hovered / Dragged / Selected Number Locator Pin on the Number Line */}
-                    {activeAxisNumber !== null && (
-                      <g>
-                        <line
-                          x1={valueToAxisX(activeAxisNumber)}
-                          y1="236"
-                          x2={valueToAxisX(activeAxisNumber)}
-                          y2="274"
-                          stroke="#2563EB"
-                          strokeWidth="2.5"
-                          strokeDasharray="3 3"
-                        />
-                        <circle
-                          cx={valueToAxisX(activeAxisNumber)}
-                          cy="274"
-                          r="7.5"
-                          fill="#2563EB"
-                          stroke="#FFFFFF"
-                          strokeWidth="2.5"
-                        />
-                        <rect
-                          x={valueToAxisX(activeAxisNumber) - 34}
-                          y="214"
-                          width="68"
-                          height="22"
-                          rx="7"
-                          fill="#2563EB"
-                        />
+                  <line x1={AXIS_LEFT} y1="242" x2={AXIS_RIGHT} y2="242" stroke="#1E293B" strokeWidth="3" strokeLinecap="round" />
+                  {MINOR_TICKS.map((tick) => {
+                    const tx = valueToAxisX(tick);
+                    return (
+                      <line key={tick} x1={tx} y1="234" x2={tx} y2="250" stroke="#64748B" strokeWidth="1.6" strokeLinecap="round" />
+                    );
+                  })}
+                  {MAJOR_TICKS.map((tick) => {
+                    const tx = valueToAxisX(tick);
+                    return (
+                      <g key={tick}>
+                        <line x1={tx} y1="228" x2={tx} y2="256" stroke="#0F172A" strokeWidth="2.8" strokeLinecap="round" />
                         <text
-                          x={valueToAxisX(activeAxisNumber)}
-                          y="229"
+                          x={tx}
+                          y="279"
                           textAnchor="middle"
-                          fontSize="12"
+                          fontSize="15"
                           fontWeight="700"
-                          fill="#FFFFFF"
+                          fill="#0F172A"
                           style={{ fontVariantNumeric: 'tabular-nums' }}
                         >
-                          {formatNumber(activeAxisNumber)}
+                          {formatNumber(tick)}
                         </text>
                       </g>
-                    )}
-                  </g>
+                    );
+                  })}
+
+                  {Object.entries(placed).map(([slotKey, rawVal]) => {
+                    const slotIdx = Number(slotKey);
+                    const val = Number(rawVal);
+                    const px = valueToAxisX(val);
+                    const isWrong = wrongSlotIndices.includes(slotIdx);
+                    const isWon = climbState === 'won';
+                    return (
+                      <g key={`pin-${slotIdx}-${val}`}>
+                        <line
+                          x1={px}
+                          y1="222"
+                          x2={px}
+                          y2="242"
+                          stroke={isWon ? '#059669' : isWrong ? '#E11D48' : '#4F46E5'}
+                          strokeWidth="2"
+                          strokeOpacity="0.6"
+                        />
+                        <circle
+                          cx={px}
+                          cy="242"
+                          r="5.5"
+                          fill={isWon ? '#10B981' : isWrong ? '#F43F5E' : '#4F46E5'}
+                          stroke="#FFFFFF"
+                          strokeWidth="2"
+                        />
+                      </g>
+                    );
+                  })}
+
+                  {activeAxisNumber !== null && (
+                    <g>
+                      <line
+                        x1={valueToAxisX(activeAxisNumber)}
+                        y1="208"
+                        x2={valueToAxisX(activeAxisNumber)}
+                        y2="242"
+                        stroke="#2563EB"
+                        strokeWidth="2.5"
+                        strokeDasharray="3 3"
+                      />
+                      <circle
+                        cx={valueToAxisX(activeAxisNumber)}
+                        cy="242"
+                        r="7"
+                        fill="#2563EB"
+                        stroke="#FFFFFF"
+                        strokeWidth="2.5"
+                      />
+                      <rect
+                        x={valueToAxisX(activeAxisNumber) - 34}
+                        y="186"
+                        width="68"
+                        height="21"
+                        rx="7"
+                        fill="#2563EB"
+                      />
+                      <text
+                        x={valueToAxisX(activeAxisNumber)}
+                        y="201"
+                        textAnchor="middle"
+                        fontSize="12"
+                        fontWeight="700"
+                        fill="#FFFFFF"
+                        style={{ fontVariantNumeric: 'tabular-nums' }}
+                      >
+                        {formatNumber(activeAxisNumber)}
+                      </text>
+                    </g>
+                  )}
                 </svg>
 
-                {/* Summit Victory Flag at the Highest Slot */}
-                <div className="pointer-events-none absolute right-[8px] top-[72px] z-10 flex flex-col items-center">
+                {/* Victory Flag */}
+                <div className="pointer-events-none absolute right-[8px] top-[52px] z-10 flex flex-col items-center">
                   <div
-                    className={`w-7 h-7 rounded-lg border-2 flex items-center justify-center shadow-xs transition-colors ${
+                    className={`w-7 h-7 rounded-lg border-2 flex items-center justify-center ${
                       climbState === 'won'
                         ? 'bg-amber-300 border-amber-500 text-amber-950'
                         : 'bg-white border-emerald-500 text-emerald-700'
@@ -1161,27 +759,11 @@ export const Page8: React.FC = () => {
                   <div className="w-1 h-4 bg-emerald-800 rounded-b-sm" />
                 </div>
 
-                {/* Smallest / Largest Subtle Trail Markers */}
-                <span
-                  className={`pointer-events-none absolute left-[48px] text-[11px] font-semibold text-emerald-900/75 ${
-                    isAsc ? 'top-[218px]' : 'top-[180px]'
-                  }`}
-                >
-                  {isAsc ? 'Smallest' : 'Largest'}
-                </span>
-                <span
-                  className={`pointer-events-none absolute right-[48px] text-[11px] font-semibold text-emerald-900/75 ${
-                    isAsc ? 'top-[180px]' : 'top-[218px]'
-                  }`}
-                >
-                  {isAsc ? 'Largest' : 'Smallest'}
-                </span>
-
-                {/* Animated Sezy Climbing the Increasing-Order Trail */}
+                {/* Animated Sezy */}
                 <motion.div
                   animate={{
                     x: sezyX,
-                    y: climbState === 'climbing' ? [sezyTopY, sezyTopY - 14, sezyTopY] : sezyTopY,
+                    y: climbState === 'climbing' ? [sezyTopY, sezyTopY - 12, sezyTopY] : sezyTopY,
                   }}
                   transition={{
                     x: { type: 'spring', stiffness: 210, damping: 23 },
@@ -1189,23 +771,17 @@ export const Page8: React.FC = () => {
                   }}
                   className="pointer-events-none absolute top-0 left-0 z-20"
                 >
-                  <Mascot3D mood={sezyMood} width={SEZY_WIDTH} height={68} />
+                  <Mascot3D mood={sezyMood} width={SEZY_WIDTH} height={64} />
                 </motion.div>
 
-                {/* 8 UPHILL ASCENDING SLOTS (SMALLEST < ... < LARGEST) */}
+                {/* 8 Slots */}
                 {SLOT_CENTERS_X.map((cx, idx) => {
                   const placedVal = placed[idx];
                   const isOccupied = placedVal !== undefined;
                   const isWrong = wrongSlotIndices.includes(idx);
-                  const isStepped =
-                    climbState === 'won' || (climbState === 'climbing' && sezyStep >= idx);
+                  const isStepped = climbState === 'won' || (climbState === 'climbing' && sezyStep >= idx);
                   const isHoveredDrop = hoverTarget === idx && activeDrag?.hasMoved;
-                  const isBeingDragged =
-                    activeDrag?.hasMoved &&
-                    activeDrag.source === 'slot' &&
-                    activeDrag.slotIndex === idx;
-                  const isSelected =
-                    selectedOrigin?.source === 'slot' && selectedOrigin.slotIndex === idx;
+                  const isSelected = selectedOrigin?.source === 'slot' && selectedOrigin.slotIndex === idx;
 
                   return (
                     <React.Fragment key={idx}>
@@ -1219,95 +795,65 @@ export const Page8: React.FC = () => {
                           if (isOccupied) setPreviewNumber(placedVal);
                         }}
                         onMouseLeave={() => setPreviewNumber(null)}
-                        onClick={(e) => {
-                          if (!isOccupied) {
-                            handleEmptySlotClick(e, idx);
+                        onClick={() => {
+                          if (!isOccupied && selectedOrigin) {
+                            applyMove(selectedOrigin, idx);
+                            setSelectedOrigin(null);
                           }
                         }}
-                        style={{
-                          left: cx - SLOT_WIDTH / 2,
-                          top: slotTopY[idx],
-                          width: SLOT_WIDTH,
-                        }}
-                        className={`absolute h-[58px] z-20 rounded-xl flex items-center justify-center transition-colors ${
+                        style={{ left: cx - SLOT_WIDTH / 2, top: slotTopY[idx], width: SLOT_WIDTH }}
+                        className={`absolute h-[54px] z-20 rounded-xl flex items-center justify-center transition-colors ${
                           isWrong
-                            ? 'bg-rose-50 border-2 border-rose-500 border-b-4 border-b-rose-600 text-rose-700 shadow-xs'
+                            ? 'bg-rose-50 border-2 border-rose-500 text-rose-700'
                             : isStepped
-                            ? 'bg-emerald-50 border-2 border-emerald-500 border-b-4 border-b-emerald-600 text-emerald-900 shadow-xs'
+                            ? 'bg-emerald-50 border-2 border-emerald-500 text-emerald-900'
                             : isHoveredDrop
-                            ? 'bg-blue-100/95 border-2 border-dashed border-blue-600 ring-2 ring-blue-300'
+                            ? 'bg-blue-100 border-2 border-dashed border-blue-600'
                             : isOccupied
                             ? isSelected
-                              ? 'bg-indigo-50 border-2 border-indigo-500 border-b-4 border-b-indigo-600 ring-2 ring-indigo-300 text-indigo-900 shadow-xs'
-                              : 'bg-white border-2 border-purple-400 border-b-4 border-b-purple-500 hover:border-blue-500 hover:bg-blue-50/40 text-slate-900 shadow-xs'
+                              ? 'bg-indigo-50 border-2 border-indigo-500 text-indigo-900'
+                              : 'bg-white border-2 border-purple-400 border-b-4 border-b-purple-500 text-slate-900'
                             : selectedOrigin
                             ? 'bg-white/85 border-2 border-dashed border-blue-500 cursor-pointer'
-                            : 'bg-white/75 hover:bg-white/95 border-2 border-dashed border-slate-400/70 hover:border-blue-500'
+                            : 'bg-white/75 hover:bg-white border-2 border-dashed border-slate-400/70'
                         }`}
                       >
                         {isOccupied ? (
                           <div
-                            onPointerDown={(e) =>
-                              startDrag(e, {
-                                source: 'slot',
-                                slotIndex: idx,
-                                value: placedVal,
-                              })
-                            }
+                            onPointerDown={(e) => startDrag(e, { source: 'slot', slotIndex: idx, value: placedVal })}
                             style={{ touchAction: 'none' }}
-                            className={`w-full h-full flex flex-col items-center justify-center rounded-lg ${
-                              climbState === 'climbing' || climbState === 'won'
-                                ? 'cursor-default'
-                                : 'cursor-grab active:cursor-grabbing'
-                            } ${isBeingDragged ? 'opacity-25' : 'opacity-100'}`}
+                            className="w-full h-full flex items-center justify-center cursor-grab active:cursor-grabbing"
                           >
-                            <span className="text-lg font-bold tabular-nums leading-none tracking-tight">
-                              {formatNumber(placedVal)}
-                            </span>
-                            {climbState !== 'climbing' && climbState !== 'won' && (
-                              <GripHorizontal
-                                size={12}
-                                className="text-purple-400/80 mt-1"
-                                aria-hidden="true"
-                              />
-                            )}
+                            <span className="text-base font-bold tabular-nums">{formatNumber(placedVal)}</span>
                           </div>
                         ) : (
-                          <span
-                            className={`text-xs font-semibold tabular-nums ${
-                              isHoveredDrop ? 'text-blue-700' : 'text-slate-400'
-                            }`}
-                          >
-                            {isHoveredDrop ? 'Drop' : `#${idx + 1}`}
-                          </span>
+                          <span className="text-sm font-semibold text-slate-400 tabular-nums">#{idx + 1}</span>
                         )}
 
-                        {/* Quick Return-to-Tray Corner Button */}
-                        {isOccupied &&
-                          climbState !== 'climbing' &&
-                          climbState !== 'won' &&
-                          !isBeingDragged && (
-                            <button
-                              type="button"
-                              onPointerDown={(e) => e.stopPropagation()}
-                              onClick={(e) => handleRemoveFromSlot(e, idx)}
-                              aria-label={`Remove ${formatNumber(placedVal)}`}
-                              title="Return to tray"
-                              className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-white hover:bg-rose-50 border border-slate-300 hover:border-rose-400 text-slate-500 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer"
-                            >
-                              <X size={10} />
-                            </button>
-                          )}
+                        {isOccupied && climbState !== 'climbing' && climbState !== 'won' && (
+                          <button
+                            type="button"
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedOrigin(null);
+                              applyMove({ source: 'slot', slotIndex: idx, value: placedVal }, 'tray');
+                            }}
+                            aria-label={`Remove ${formatNumber(placedVal)}`}
+                            className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-white hover:bg-rose-50 border border-slate-300 text-slate-500 hover:text-rose-600 flex items-center justify-center cursor-pointer"
+                          >
+                            <X size={10} />
+                          </button>
+                        )}
                       </motion.div>
 
-                      {/* Crisp "<" or ">" Connector Between Adjacent Slots */}
                       {idx < SLOT_COUNT - 1 && (
                         <div
                           style={{
                             left: (cx + SLOT_CENTERS_X[idx + 1]) / 2 - 9,
-                            top: (slotTopY[idx] + slotTopY[idx + 1]) / 2 + 20,
+                            top: (slotTopY[idx] + slotTopY[idx + 1]) / 2 + 18,
                           }}
-                          className={`pointer-events-none absolute z-10 w-[18px] h-[18px] rounded-full flex items-center justify-center text-[11px] font-bold transition-colors ${
+                          className={`pointer-events-none absolute z-10 w-[18px] h-[18px] rounded-full flex items-center justify-center text-[11px] font-bold ${
                             isStepped
                               ? 'bg-emerald-500 text-white'
                               : 'bg-white/95 text-slate-600 border border-slate-300'
@@ -1320,197 +866,67 @@ export const Page8: React.FC = () => {
                   );
                 })}
               </div>
+            </div>
 
-              {/* BOTTOM FLOATING NUMBER TRAY DOCK */}
-              <div
-                ref={trayRef}
-                onClick={handleTrayAreaClick}
-                className={`relative z-30 shrink-0 rounded-2xl border-2 px-5 py-3.5 shadow-sm transition-colors cursor-default ${
-                  hoverTarget === 'tray' && activeDrag?.source === 'slot'
-                    ? 'bg-blue-50/95 border-blue-400 border-dashed'
-                    : 'bg-white/95 border-sky-200/90'
-                }`}
-              >
-                {/* Tray Header + Feedback + Let Sezy Climb CTA */}
-                <div className="flex items-center justify-between gap-4 mb-3">
-                  <div className="flex-1 min-w-0">
-                    <AnimatePresence mode="wait">
-                      {climbState === 'failed' && feedbackMsg ? (
-                        <motion.div
-                          key="order-fail"
-                          initial={{ opacity: 0, y: 3 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0 }}
-                          role="alert"
-                          className="inline-flex items-center gap-2 text-rose-700 font-semibold text-sm"
-                        >
-                          <XCircle size={17} className="shrink-0" />
-                          <span>{feedbackMsg}</span>
-                        </motion.div>
-                      ) : climbState === 'won' ? (
-                        <motion.div
-                          key="order-win"
-                          initial={{ opacity: 0, y: 3 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0 }}
-                          role="status"
-                          className="inline-flex items-center gap-2 text-emerald-700 font-bold text-sm"
-                        >
-                          <CheckCircle2 size={17} className="shrink-0" />
-                          <span>{feedbackMsg}</span>
-                        </motion.div>
-                      ) : climbState === 'climbing' ? (
-                        <motion.p
-                          key="order-climbing"
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          exit={{ opacity: 0 }}
-                          className="text-sm font-semibold text-blue-700"
-                        >
-                          Sezy is climbing your number trail...
-                        </motion.p>
-                      ) : (
-                        <motion.div
-                          key="order-tip"
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          exit={{ opacity: 0 }}
-                          className="flex items-center gap-3"
-                        >
-                          <span className="text-sm font-semibold text-slate-800">
-                            Number Tray
-                          </span>
-                          <span className="text-xs font-medium text-slate-500">
-                            Hover or drag any number to spot it on the 0–80,000 line · drag to place, swap, or remove ({Object.keys(placed).length}/{SLOT_COUNT} placed)
-                          </span>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-
-                  {/* Primary Action Button */}
-                  <div className="shrink-0">
-                    {climbState === 'won' ? (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleNextLevel();
-                        }}
-                        className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition-colors cursor-pointer"
-                      >
-                        <span>
-                          {levelIdx < ORDER_LEVELS.length - 1 ? 'Next Challenge' : 'Finish'}
-                        </span>
-                        <ChevronRight size={16} />
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={!allFilled || climbState === 'climbing'}
-                        onClick={handleCheckOrder}
-                        className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-500 text-white font-semibold text-sm transition-colors cursor-pointer disabled:cursor-not-allowed"
-                      >
-                        <Play size={14} />
-                        <span>{isAsc ? 'Let Sezy Climb' : 'Let Sezy Walk'}</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Draggable Number Tiles (Exact 8 NCERT Numbers in Original Order) */}
-                <div className="min-h-[56px] flex flex-wrap items-center justify-center gap-2.5">
-                  {availableTrayNumbers.map((num) => {
-                    const isDraggingThis =
-                      activeDrag?.hasMoved &&
-                      activeDrag.source === 'tray' &&
-                      activeDrag.value === num;
-                    const isSelectedThis =
-                      selectedOrigin?.source === 'tray' &&
-                      selectedOrigin.value === num;
-
-                    return (
-                      <div
-                        key={num}
-                        onMouseEnter={() => setPreviewNumber(num)}
-                        onMouseLeave={() => setPreviewNumber(null)}
-                        onPointerDown={(e) =>
-                          startDrag(e, { source: 'tray', value: num })
-                        }
-                        style={{ touchAction: 'none' }}
-                        className={`min-w-[100px] px-3 py-2.5 rounded-xl border-2 border-b-4 flex items-center justify-center gap-1.5 font-bold text-base tabular-nums transition-colors ${
-                          climbState === 'climbing' || climbState === 'won'
-                            ? 'bg-slate-100 border-slate-200 border-b-slate-300 text-slate-400 cursor-default'
-                            : isSelectedThis
-                            ? 'bg-indigo-50 border-indigo-500 border-b-indigo-600 text-indigo-900 ring-2 ring-indigo-300 cursor-grab'
-                            : 'bg-purple-50/75 hover:bg-purple-100/80 border-purple-300 border-b-purple-400 hover:border-blue-400 hover:border-b-blue-500 text-slate-900 cursor-grab active:cursor-grabbing'
-                        } ${isDraggingThis ? 'opacity-25' : 'opacity-100'}`}
-                      >
-                        <GripHorizontal size={13} className="text-purple-400 shrink-0" />
-                        <span>{formatNumber(num)}</span>
-                      </div>
-                    );
-                  })}
-
-                  {availableTrayNumbers.length === 0 && (
-                    <span className="text-xs font-medium text-slate-400">
-                      Drop any tile here to return it to the tray
-                    </span>
-                  )}
-                </div>
+            {/* Number Tray */}
+            <div
+              ref={trayRef}
+              onClick={() => {
+                if (selectedOrigin && selectedOrigin.source === 'slot') {
+                  applyMove(selectedOrigin, 'tray');
+                  setSelectedOrigin(null);
+                }
+              }}
+              className="shrink-0 rounded-2xl border border-slate-200 bg-white/95 px-5 py-3 flex items-center justify-between gap-4"
+            >
+              <span className="text-sm font-semibold text-slate-600 shrink-0 tabular-nums">
+                Number Tray ({Object.keys(placed).length}/{SLOT_COUNT})
+              </span>
+              <div className="flex-1 flex flex-wrap items-center justify-center gap-2">
+                {availableTrayNumbers.map((num) => {
+                  const isSelectedThis = selectedOrigin?.source === 'tray' && selectedOrigin.value === num;
+                  return (
+                    <div
+                      key={num}
+                      onMouseEnter={() => setPreviewNumber(num)}
+                      onMouseLeave={() => setPreviewNumber(null)}
+                      onPointerDown={(e) => startDrag(e, { source: 'tray', value: num })}
+                      style={{ touchAction: 'none' }}
+                      className={`min-w-[96px] px-3 py-2 rounded-xl border-2 border-b-4 flex items-center justify-center gap-1.5 font-bold text-[15px] tabular-nums transition-colors ${
+                        climbState === 'climbing' || climbState === 'won'
+                          ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-default'
+                          : isSelectedThis
+                          ? 'bg-indigo-50 border-indigo-500 text-indigo-900 cursor-grab'
+                          : 'bg-purple-50/75 hover:bg-purple-100/80 border-purple-300 text-slate-900 cursor-grab active:cursor-grabbing'
+                      }`}
+                    >
+                      <GripHorizontal size={13} className="text-purple-400 shrink-0" />
+                      <span>{formatNumber(num)}</span>
+                    </div>
+                  );
+                })}
+                {availableTrayNumbers.length === 0 && (
+                  <span className="text-sm text-slate-500">
+                    All 8 numbers placed! Drop any tile here to return it.
+                  </span>
+                )}
               </div>
             </div>
-          </motion.div>
-        )}
+          </div>
+        </>
+      )}
 
-        {/* STAGE 3: CLEAN MINIMAL VICTORY SCREEN */}
-        {stage === 'complete' && (
-          <motion.div
-            key="order-complete"
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3, ease: 'easeOut' }}
-            className="relative z-10 w-full max-w-xl mx-auto flex flex-col items-center justify-center text-center px-6"
-          >
-            <div className="mb-4">
-              <Mascot3D mood="dance" width={144} height={152} />
-            </div>
+      <BottomActionDock
+        statusText={statusText}
+        statusTone={statusTone}
+        mascotMood={sezyMood}
+        showMascot={slide === 1 ? false : false}
+        actionLabel={actionLabel}
+        onAction={onAction}
+        actionDisabled={actionDisabled}
+        onPrevious={onPrevious}
+      />
 
-            <h1 className="text-3xl sm:text-5xl font-bold text-slate-900 tracking-tight leading-tight mb-3 text-balance">
-              Great! You mastered{' '}
-              <span className="text-blue-600">Ascending &amp; Descending</span>!
-            </h1>
-
-            <p className="text-base sm:text-lg text-slate-700 mb-8 max-w-md">
-              You completed all <strong className="text-slate-900 tabular-nums whitespace-nowrap">20</strong> challenges (<strong className="text-blue-700 whitespace-nowrap">10 Ascending</strong> + <strong className="text-indigo-700 whitespace-nowrap">10 Descending</strong>) on the{' '}
-              <strong className="text-slate-900 tabular-nums whitespace-nowrap">0 – 80,000</strong> number line!
-            </p>
-
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={handleReplayAll}
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-sky-200 hover:border-sky-300 font-medium text-sm transition-colors cursor-pointer"
-              >
-                <RotateCcw size={15} />
-                <span>Play Again</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={nextTopic}
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition-colors cursor-pointer"
-              >
-                <span>Next: Compare by Place Value</span>
-                <ArrowRight size={16} />
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* FLOATING DRAG TILE OVERLAY */}
       {activeDrag && activeDrag.hasMoved && (
         <div
           style={{
@@ -1520,12 +936,12 @@ export const Page8: React.FC = () => {
             transform: 'translate(-50%, -50%)',
             zIndex: 9999,
           }}
-          className="pointer-events-none px-4 py-2.5 rounded-xl border-2 border-blue-500 border-b-4 border-b-blue-600 bg-white text-blue-950 font-bold text-lg tabular-nums shadow-lg flex items-center gap-1.5"
+          className="pointer-events-none px-4 py-2 rounded-xl border-2 border-blue-500 bg-white text-blue-950 font-bold text-base tabular-nums shadow-lg flex items-center gap-1.5"
         >
           <GripHorizontal size={14} className="text-blue-400" />
           <span>{formatNumber(activeDrag.value)}</span>
         </div>
       )}
-    </div>
+    </LessonStage>
   );
 };

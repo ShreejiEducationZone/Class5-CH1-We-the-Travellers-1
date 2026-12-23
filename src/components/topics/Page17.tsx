@@ -1,25 +1,24 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion } from 'motion/react';
 import {
-  ArrowRight,
   BookOpen,
   Building2,
   CheckCircle2,
-  ChevronLeft,
   Minus,
-  Play,
   Plus,
-  RotateCcw,
-  School,
   TreeDeciduous,
-  XCircle,
 } from 'lucide-react';
 import { useMascot } from '../../context/MascotContext';
 import { useAppContext } from '../../context/AppContext';
-import { useDoubleTapHandler } from '../../hooks/useTapNavigation';
-import { Mascot3D } from '../mascot/Mascot3D';
-
-type Page17Stage = 'intro' | 'book-lab' | 'school-lab' | 'spotter' | 'complete';
+import { MascotMood } from '../mascot/mascotTypes';
+import {
+  LessonStage,
+  LessonTopBar,
+  QuestionHeader,
+  OpenIntroCanvas,
+  StepDots,
+  BottomActionDock,
+} from '../ui/LessonLayout';
 
 interface SpotterItem {
   id: string;
@@ -103,216 +102,246 @@ const digitCountLabel = (n: number) => {
 };
 
 export const Page17: React.FC = () => {
-  const { setMascot, setMascotVisible, stopTimer } = useMascot();
-  const { revealAnswers, markCompleted, nextTopic, prevTopic } = useAppContext();
+  const { setMascotVisible, stopTimer } = useMascot();
+  const { revealAnswers, markCompleted, nextTopic } = useAppContext();
 
-  const [stage, setStage] = useState<Page17Stage>('intro');
+  const [slide, setSlide] = useState(1);
+  const [completedSlides, setCompletedSlides] = useState<number[]>([]);
+  const [showClue, setShowClue] = useState(false);
+  const [showAnswer, setShowAnswer] = useState(false);
 
-  // Step 1: Book Word Multiplier Lab (default NCERT: 200 pages × 50 words = 10,000)
-  const [bookPages, setBookPages] = useState<number>(200);
-  const [wordsPerPage, setWordsPerPage] = useState<number>(50);
-  const [foundFourDigitBook, setFoundFourDigitBook] = useState<boolean>(false);
+  // Slide 2: Book Lab
+  const [bookPages, setBookPages] = useState(200);
+  const [wordsPerPage, setWordsPerPage] = useState(50);
+  const [foundFourDigitBook, setFoundFourDigitBook] = useState(false);
 
-  // Step 2: School Estimator ((a) classrooms, (b) students in class, (c) books per student)
-  const [classrooms, setClassrooms] = useState<number>(20);
-  const [studentsInClass, setStudentsInClass] = useState<number>(35);
-  const [booksPerStudent, setBooksPerStudent] = useState<number>(6);
+  // Slide 3: School Lab
+  const [classrooms, setClassrooms] = useState(20);
+  const [studentsInClass, setStudentsInClass] = useState(35);
+  const [booksPerStudent, setBooksPerStudent] = useState(6);
 
-  // Step 3: Real-world 4-digit vs 5-digit Spotter
-  const [spotIdx, setSpotIdx] = useState<number>(0);
-  const [spotSolved, setSpotSolved] = useState<boolean>(false);
+  // Slide 4: 4-Digit vs 5-Digit Spotter
+  const [spotIdx, setSpotIdx] = useState(0);
+  const [spotSolvedMap, setSpotSolvedMap] = useState<Record<string, boolean>>({});
   const [spotWrong, setSpotWrong] = useState<'4-digit' | '5-digit' | null>(null);
   const wrongTimerRef = useRef<number | null>(null);
 
   const totalBookWords = bookPages * wordsPerPage;
   const bookDigits = String(totalBookWords).length;
-
   const classBooks = studentsInClass * booksPerStudent;
   const schoolBooks = classBooks * classrooms;
-  const classPages = classBooks * 100; // assuming ~100 pages per book
+  const classPages = classBooks * 100;
 
   const currentSpot = SPOTTER_ITEMS[spotIdx];
+  const isSpotSolved = !!spotSolvedMap[currentSpot.id] || revealAnswers;
+  const effectiveShowAnswer = showAnswer || revealAnswers;
 
   useEffect(() => {
-    const showCornerMascot = stage === 'book-lab' || stage === 'school-lab' || stage === 'spotter';
-    setMascotVisible(showCornerMascot);
+    setMascotVisible(false);
     stopTimer();
-    if (showCornerMascot) {
-      setMascot('curious');
-    }
     return () => {
       if (wrongTimerRef.current) window.clearTimeout(wrongTimerRef.current);
       stopTimer();
-      setMascotVisible(true);
     };
-  }, [stage, setMascot, setMascotVisible, stopTimer]);
+  }, [setMascotVisible, stopTimer]);
 
-  // Detect when student discovers a 4-digit book count in Step 1
   useEffect(() => {
-    if (stage === 'book-lab' && totalBookWords >= 1000 && totalBookWords <= 9999) {
+    if (slide === 2 && totalBookWords >= 1000 && totalBookWords <= 9999) {
       setFoundFourDigitBook(true);
-      setMascot('happy');
     }
-  }, [stage, totalBookWords, setMascot]);
-
-  useEffect(() => {
-    if (revealAnswers && stage === 'spotter') {
-      setSpotSolved(true);
-      setSpotWrong(null);
-      setMascot('dance');
-    }
-  }, [revealAnswers, stage, setMascot]);
+  }, [slide, totalBookWords]);
 
   const handleSpotPick = (choice: '4-digit' | '5-digit') => {
-    if (spotSolved) return;
-
+    if (isSpotSolved) return;
     if (choice === currentSpot.digitType) {
-      setSpotSolved(true);
       setSpotWrong(null);
-      setMascot('dance');
-      if (spotIdx === SPOTTER_ITEMS.length - 1) {
-        markCompleted('page-17');
-      }
+      setSpotSolvedMap((prev) => {
+        const next = { ...prev, [currentSpot.id]: true };
+        if (Object.keys(next).length === SPOTTER_ITEMS.length) {
+          setCompletedSlides((cs) => (cs.includes(4) ? cs : [...cs, 4]));
+          markCompleted('page-17');
+        }
+        return next;
+      });
     } else {
       setSpotWrong(choice);
-      setMascot('sad');
       if (wrongTimerRef.current) window.clearTimeout(wrongTimerRef.current);
-      wrongTimerRef.current = window.setTimeout(() => {
-        setSpotWrong(null);
-      }, 1400);
+      wrongTimerRef.current = window.setTimeout(() => setSpotWrong(null), 1400);
     }
   };
 
-  const handleNextSpot = () => {
-    if (spotIdx < SPOTTER_ITEMS.length - 1) {
-      setSpotIdx((i) => i + 1);
-      setSpotSolved(false);
-      setSpotWrong(null);
-      setMascot('curious');
-    } else {
-      markCompleted('page-17');
-      setStage('complete');
-    }
-  };
-
-  const handleResetAll = () => {
-    setBookPages(200);
-    setWordsPerPage(50);
-    setFoundFourDigitBook(false);
-    setClassrooms(20);
-    setStudentsInClass(35);
-    setBooksPerStudent(6);
-    setSpotIdx(0);
-    setSpotSolved(false);
+  const selectSpot = (idx: number) => {
+    setSpotIdx(idx);
     setSpotWrong(null);
-    setStage('book-lab');
+    setShowClue(false);
+    setShowAnswer(false);
   };
 
-  const handleRootTap = useDoubleTapHandler(
-    () => {
-      if (stage === 'intro') {
-        setStage('book-lab');
-      } else if (stage === 'spotter' && spotSolved) {
-        handleNextSpot();
-      } else if (stage === 'complete') {
-        nextTopic();
-      }
-    },
-    () => {
-      if (stage === 'complete') {
-        setStage('spotter');
-      } else if (stage === 'spotter') {
-        if (spotIdx > 0) {
-          setSpotIdx((i) => i - 1);
-          setSpotSolved(false);
-          setSpotWrong(null);
-          setMascot('curious');
-        } else {
-          setStage('school-lab');
-        }
-      } else if (stage === 'school-lab') {
-        setStage('book-lab');
-      } else if (stage === 'book-lab') {
-        setStage('intro');
-      } else if (stage === 'intro') {
-        prevTopic();
-      }
+  const handleReset = () => {
+    if (wrongTimerRef.current) window.clearTimeout(wrongTimerRef.current);
+    setShowClue(false);
+    setShowAnswer(false);
+    setSpotWrong(null);
+    if (slide === 1) {
+      setCompletedSlides([]);
+      setBookPages(200);
+      setWordsPerPage(50);
+      setFoundFourDigitBook(false);
+      setClassrooms(20);
+      setStudentsInClass(35);
+      setBooksPerStudent(6);
+      setSpotIdx(0);
+      setSpotSolvedMap({});
+    } else if (slide === 2) {
+      setBookPages(200);
+      setWordsPerPage(50);
+      setFoundFourDigitBook(false);
+    } else if (slide === 3) {
+      setClassrooms(20);
+      setStudentsInClass(35);
+      setBooksPerStudent(6);
+    } else {
+      setSpotSolvedMap((prev) => {
+        const next = { ...prev };
+        delete next[currentSpot.id];
+        return next;
+      });
     }
-  );
+  };
+
+  const sezyMood: MascotMood =
+    slide === 4
+      ? isSpotSolved
+        ? 'dance'
+        : spotWrong
+        ? 'sad'
+        : 'curious'
+      : slide === 2 && foundFourDigitBook
+      ? 'happy'
+      : 'curious';
+
+  let statusText = 'Tap Start Activity to discover where 4-digit and 5-digit numbers appear around us.';
+  let statusTone: 'neutral' | 'success' | 'error' = 'neutral';
+  let actionLabel = 'Start Activity';
+  let onAction = () => {
+    setCompletedSlides((prev) => (prev.includes(1) ? prev : [...prev, 1]));
+    setSlide(2);
+  };
+  let onPrevious: (() => void) | undefined = undefined;
+
+  if (slide === 2) {
+    onPrevious = () => setSlide(1);
+    statusTone = foundFourDigitBook ? 'success' : 'neutral';
+    statusText = foundFourDigitBook
+      ? 'Nice! Fewer pages or fewer words per page gives a 4-digit total word count!'
+      : 'Adjust Pages or Words per Page to turn the 5-digit total (10,000) into a 4-digit count!';
+    actionLabel = 'Next Slide';
+    onAction = () => {
+      setCompletedSlides((prev) => (prev.includes(2) ? prev : [...prev, 2]));
+      setSlide(3);
+      setShowClue(false);
+      setShowAnswer(false);
+    };
+  } else if (slide === 3) {
+    onPrevious = () => setSlide(2);
+    statusText = 'Set (a) classrooms, (b) students in class, and (c) books per student to watch totals grow.';
+    actionLabel = 'Next Slide';
+    onAction = () => {
+      setCompletedSlides((prev) => (prev.includes(3) ? prev : [...prev, 3]));
+      setSlide(4);
+      setShowClue(false);
+      setShowAnswer(false);
+    };
+  } else if (slide === 4) {
+    onPrevious = () => {
+      if (spotIdx > 0) selectSpot(spotIdx - 1);
+      else setSlide(3);
+    };
+    if (spotWrong) {
+      statusTone = 'error';
+      statusText = `Count the digits in ${currentSpot.exampleEstimate}!`;
+    } else if (isSpotSolved) {
+      statusTone = 'success';
+      statusText = currentSpot.explanation;
+    } else {
+      statusText = 'Decide whether this real-world count is a 4-digit or 5-digit number.';
+    }
+
+    if (spotIdx < SPOTTER_ITEMS.length - 1) {
+      actionLabel = 'Next Step';
+      onAction = () => selectSpot(spotIdx + 1);
+    } else {
+      actionLabel = 'Next Page';
+      onAction = () => {
+        markCompleted('page-17');
+        nextTopic();
+      };
+    }
+  }
 
   return (
-    <div
-      onClick={handleRootTap}
-      className="w-full h-full flex flex-col items-center justify-center relative select-none overflow-y-auto px-5 sm:px-8 py-6"
-    >
-      <AnimatePresence mode="wait">
-        {/* INTRO */}
-        {stage === 'intro' && (
-          <motion.div
-            key="p17-intro"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.25, ease: 'easeOut' }}
-            className="w-full max-w-2xl mx-auto flex flex-col items-center justify-center text-center px-4"
-          >
-            <div className="mb-4">
-              <Mascot3D mood="wave" width={132} height={140} />
-            </div>
+    <LessonStage>
+      <LessonTopBar
+        topicId="page-17"
+        subtitle={
+          slide === 1
+            ? 'Introduction'
+            : slide === 2
+            ? 'Part 1 · Inside a Book'
+            : slide === 3
+            ? 'Part 2 · Try This With Our School'
+            : `Part 3 · Real-World Spotter (${spotIdx + 1} of ${SPOTTER_ITEMS.length})`
+        }
+        totalSlides={4}
+        currentSlide={slide}
+        completedSlides={completedSlides}
+        onSelectSlide={(s) => {
+          setSlide(s);
+          setShowClue(false);
+          setShowAnswer(false);
+        }}
+        clueText={
+          slide === 2
+            ? 'Try 100 pages × 50 words = 5,000 words (a 4-digit number!).'
+            : slide === 3
+            ? 'Multiply classrooms × students × books to find total books in the school.'
+            : `Estimate: ${currentSpot.exampleEstimate}. Count how many digits that number has!`
+        }
+        answerText={
+          slide === 2
+            ? '200 pages × 50 words = 10,000 words (5-digit). Fewer than 10,000 words is 4-digit.'
+            : slide === 3
+            ? `Currently: ${fmt(classBooks)} books in class, ${fmt(schoolBooks)} books in school, ${fmt(classPages)} pages in class.`
+            : `${currentSpot.title}: ${currentSpot.digitType} (${currentSpot.exampleEstimate})`
+        }
+        showClue={showClue}
+        showAnswer={effectiveShowAnswer}
+        onToggleClue={() => setShowClue((p) => !p)}
+        onToggleAnswer={() => setShowAnswer((p) => !p)}
+        onReset={handleReset}
+      />
 
-            <h1 className="text-3xl sm:text-5xl font-bold text-slate-900 tracking-tight leading-tight mb-3 text-balance">
-              Finding <span className="text-blue-600">Large Numbers</span> Around Us
-            </h1>
+      {slide === 1 && (
+        <OpenIntroCanvas
+          badgeText="Finding Large Numbers Around Us · Book p. 10–11"
+          title="4-Digit & 5-Digit Numbers Around Us"
+          description="Where do 4-digit and 5-digit numbers appear in books, classrooms, trees, and towns? Explore interactive counters and test your intuition!"
+          mascotMood="wave"
+        />
+      )}
 
-            <p className="text-base sm:text-lg text-slate-600 max-w-xl mb-7">
-              Where do 4-digit and 5-digit numbers hide in books, classrooms, trees, and towns?
-              Let&apos;s explore and build them!
-            </p>
+      {slide === 2 && (
+        <>
+          <QuestionHeader>
+            A book has around <span className="text-blue-600 tabular-nums">{bookPages} pages</span>, with about{' '}
+            <span className="text-indigo-600 tabular-nums">{wordsPerPage} words</span> on each page.
+          </QuestionHeader>
 
-            <button
-              type="button"
-              onClick={() => setStage('book-lab')}
-              className="inline-flex items-center gap-2 px-7 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-base transition-colors cursor-pointer shadow-sm"
-            >
-              <Play size={17} />
-              <span>Let&apos;s Explore</span>
-            </button>
-          </motion.div>
-        )}
-
-        {/* STEP 1: BOOK MULTIPLIER LAB */}
-        {stage === 'book-lab' && (
-          <motion.div
-            key="p17-book-lab"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25 }}
-            className="w-full max-w-3xl mx-auto flex flex-col items-center text-center"
-          >
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-semibold mb-3">
-              <BookOpen size={14} />
-              <span>Part 1 of 3 · Inside a Book</span>
-            </div>
-
-            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight mb-2 text-balance">
-              A book has around <span className="text-blue-600 tabular-nums whitespace-nowrap">{bookPages} pages</span>,
-              with about <span className="text-indigo-600 tabular-nums whitespace-nowrap">{wordsPerPage} words</span> on
-              each page.
-            </h1>
-
-            <p className="text-sm text-slate-500 mb-6">
-              Slide or tap + / − to see how a 5-digit number becomes a 4-digit number!
-            </p>
-
-            {/* Interactive Book Card */}
-            <div className="w-full bg-white rounded-3xl border border-slate-200 shadow-xs p-5 sm:p-6 mb-5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
-                {/* Pages control */}
+          <div className="flex-1 min-h-0 flex items-center justify-center">
+            <div className="w-full max-w-3xl bg-white rounded-2xl border border-slate-200 p-6 flex flex-col gap-5">
+              <div className="grid grid-cols-2 gap-5">
                 <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col items-center">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
-                    Pages in Book
-                  </span>
+                  <span className="text-sm font-semibold text-slate-600 mb-1">Pages in Book</span>
                   <div className="flex items-center gap-4 my-1">
                     <button
                       type="button"
@@ -321,7 +350,7 @@ export const Page17: React.FC = () => {
                     >
                       <Minus size={16} />
                     </button>
-                    <span className="text-3xl font-extrabold text-blue-600 tabular-nums w-20">
+                    <span className="text-3xl font-bold text-blue-600 tabular-nums w-20 text-center">
                       {bookPages}
                     </span>
                     <button
@@ -343,11 +372,8 @@ export const Page17: React.FC = () => {
                   />
                 </div>
 
-                {/* Words per page control */}
                 <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col items-center">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
-                    Words per Page
-                  </span>
+                  <span className="text-sm font-semibold text-slate-600 mb-1">Words per Page</span>
                   <div className="flex items-center gap-4 my-1">
                     <button
                       type="button"
@@ -356,7 +382,7 @@ export const Page17: React.FC = () => {
                     >
                       <Minus size={16} />
                     </button>
-                    <span className="text-3xl font-extrabold text-indigo-600 tabular-nums w-20">
+                    <span className="text-3xl font-bold text-indigo-600 tabular-nums w-20 text-center">
                       {wordsPerPage}
                     </span>
                     <button
@@ -379,9 +405,8 @@ export const Page17: React.FC = () => {
                 </div>
               </div>
 
-              {/* Live Result Display */}
               <div
-                className={`rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3 transition-colors ${
+                className={`rounded-2xl border p-5 flex items-center justify-between gap-3 transition-colors ${
                   bookDigits === 5
                     ? 'bg-indigo-50/70 border-indigo-200'
                     : bookDigits === 4
@@ -389,7 +414,7 @@ export const Page17: React.FC = () => {
                     : 'bg-amber-50/80 border-amber-200'
                 }`}
               >
-                <div className="text-base sm:text-xl font-bold text-slate-900 tabular-nums">
+                <div className="text-2xl font-bold text-slate-900 tabular-nums">
                   {bookPages} × {wordsPerPage} ={' '}
                   <span
                     className={
@@ -405,7 +430,7 @@ export const Page17: React.FC = () => {
                 </div>
 
                 <span
-                  className={`px-3 py-1 rounded-full text-xs font-extrabold border ${
+                  className={`px-3.5 py-1.5 rounded-full text-sm font-bold border ${
                     bookDigits === 5
                       ? 'bg-indigo-100 text-indigo-800 border-indigo-300'
                       : bookDigits === 4
@@ -417,67 +442,20 @@ export const Page17: React.FC = () => {
                 </span>
               </div>
             </div>
+          </div>
+        </>
+      )}
 
-            {/* Mini Discovery Prompt */}
-            <div className="w-full flex flex-wrap items-center justify-between gap-3 px-1">
-              <p className="text-xs sm:text-sm font-medium text-slate-600 text-left">
-                {foundFourDigitBook ? (
-                  <span className="text-emerald-700 font-semibold">
-                    Nice! You saw how smaller chapters or fewer pages give a 4-digit word count!
-                  </span>
-                ) : (
-                  'Try reducing pages (e.g. 100 pages) to make a 4-digit count!'
-                )}
-              </p>
+      {slide === 3 && (
+        <>
+          <QuestionHeader>
+            Try This With Our School: Set (a), (b), and (c) to watch 3-digit, 4-digit &amp; 5-digit numbers grow!
+          </QuestionHeader>
 
-              <button
-                type="button"
-                onClick={() => setStage('school-lab')}
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors cursor-pointer shrink-0"
-              >
-                <span>Next: Our School</span>
-                <ArrowRight size={16} />
-              </button>
-            </div>
-          </motion.div>
-        )}
-
-        {/* STEP 2: OUR SCHOOL ESTIMATOR ((a), (b), (c)) */}
-        {stage === 'school-lab' && (
-          <motion.div
-            key="p17-school-lab"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25 }}
-            className="w-full max-w-3xl mx-auto flex flex-col items-center text-center"
-          >
-            <div className="flex items-center gap-2 mb-3">
-              <button
-                type="button"
-                onClick={() => setStage('book-lab')}
-                className="p-1.5 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-slate-800 cursor-pointer"
-              >
-                <ChevronLeft size={15} />
-              </button>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
-                <School size={14} />
-                <span>Part 2 of 3 · Try This With Our School</span>
-              </div>
-            </div>
-
-            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight mb-2">
-              Set your own school numbers &amp; watch them grow!
-            </h1>
-            <p className="text-sm text-slate-500 mb-5">
-              Fill in (a), (b), and (c) using + / − to see 3-digit, 4-digit &amp; 5-digit totals.
-            </p>
-
-            {/* 3 NCERT Fill-in-the-blank Rows */}
-            <div className="w-full bg-white rounded-3xl border border-slate-200 shadow-xs p-5 flex flex-col gap-3 mb-5 text-left">
-              {/* (a) */}
-              <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200">
-                <span className="text-sm sm:text-base font-semibold text-slate-800">
+          <div className="flex-1 min-h-0 flex items-center justify-center">
+            <div className="w-full max-w-3xl bg-white rounded-2xl border border-slate-200 p-5 flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-base font-semibold text-slate-800">
                   <strong className="text-blue-600">(a)</strong> Our school has{' '}
                   <strong className="text-blue-700 tabular-nums">{classrooms}</strong> classrooms.
                 </span>
@@ -489,9 +467,7 @@ export const Page17: React.FC = () => {
                   >
                     <Minus size={14} />
                   </button>
-                  <span className="w-10 text-center font-extrabold text-slate-900 tabular-nums">
-                    {classrooms}
-                  </span>
+                  <span className="w-10 text-center font-bold text-slate-900 tabular-nums">{classrooms}</span>
                   <button
                     type="button"
                     onClick={() => setClassrooms((c) => Math.min(60, c + 1))}
@@ -502,12 +478,10 @@ export const Page17: React.FC = () => {
                 </div>
               </div>
 
-              {/* (b) */}
-              <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200">
-                <span className="text-sm sm:text-base font-semibold text-slate-800">
+              <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-base font-semibold text-slate-800">
                   <strong className="text-indigo-600">(b)</strong> There are{' '}
-                  <strong className="text-indigo-700 tabular-nums">{studentsInClass}</strong>{' '}
-                  students in my class.
+                  <strong className="text-indigo-700 tabular-nums">{studentsInClass}</strong> students in my class.
                 </span>
                 <div className="flex items-center gap-2">
                   <button
@@ -517,9 +491,7 @@ export const Page17: React.FC = () => {
                   >
                     <Minus size={14} />
                   </button>
-                  <span className="w-10 text-center font-extrabold text-slate-900 tabular-nums">
-                    {studentsInClass}
-                  </span>
+                  <span className="w-10 text-center font-bold text-slate-900 tabular-nums">{studentsInClass}</span>
                   <button
                     type="button"
                     onClick={() => setStudentsInClass((s) => Math.min(60, s + 1))}
@@ -530,13 +502,11 @@ export const Page17: React.FC = () => {
                 </div>
               </div>
 
-              {/* (c) */}
-              <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200">
-                <span className="text-sm sm:text-base font-semibold text-slate-800">
+              <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-base font-semibold text-slate-800">
                   <strong className="text-emerald-600">(c)</strong> Each student carries{' '}
-                  <strong className="text-emerald-700 tabular-nums">{booksPerStudent}</strong>{' '}
-                  books → <strong className="tabular-nums whitespace-nowrap">{fmt(classBooks)} books</strong> in our
-                  classroom!
+                  <strong className="text-emerald-700 tabular-nums">{booksPerStudent}</strong> books →{' '}
+                  <strong className="tabular-nums">{fmt(classBooks)} books</strong> in our classroom!
                 </span>
                 <div className="flex items-center gap-2">
                   <button
@@ -546,9 +516,7 @@ export const Page17: React.FC = () => {
                   >
                     <Minus size={14} />
                   </button>
-                  <span className="w-10 text-center font-extrabold text-slate-900 tabular-nums">
-                    {booksPerStudent}
-                  </span>
+                  <span className="w-10 text-center font-bold text-slate-900 tabular-nums">{booksPerStudent}</span>
                   <button
                     type="button"
                     onClick={() => setBooksPerStudent((b) => Math.min(15, b + 1))}
@@ -559,108 +527,73 @@ export const Page17: React.FC = () => {
                 </div>
               </div>
 
-              {/* Automatic Large Numbers Discovered */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <div className="rounded-2xl bg-blue-50/70 border border-blue-200 p-3.5">
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <div className="rounded-xl bg-blue-50/70 border border-blue-200 p-4">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-bold text-blue-700">Books in Whole School</span>
-                    <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-white text-blue-700 border border-blue-200">
+                    <span className="text-sm font-bold text-blue-700">Books in Whole School</span>
+                    <span className="text-sm font-bold px-2.5 py-0.5 rounded-full bg-white text-blue-700 border border-blue-200">
                       {digitCountLabel(schoolBooks)}
                     </span>
                   </div>
-                  <div className="text-xl font-extrabold text-slate-900 tabular-nums">
+                  <div className="text-2xl font-bold text-slate-900 tabular-nums">
                     {fmt(schoolBooks)} books
                   </div>
-                  <div className="text-[11px] text-slate-600 tabular-nums">
+                  <div className="text-sm text-slate-600 tabular-nums">
                     {classrooms} classrooms × {fmt(classBooks)} books
                   </div>
                 </div>
 
-                <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200 p-3.5">
+                <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-4">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-bold text-emerald-700">
-                      Pages in Our Classroom
-                    </span>
-                    <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-white text-emerald-700 border border-emerald-200">
+                    <span className="text-sm font-bold text-emerald-700">Pages in Our Classroom</span>
+                    <span className="text-sm font-bold px-2.5 py-0.5 rounded-full bg-white text-emerald-700 border border-emerald-200">
                       {digitCountLabel(classPages)}
                     </span>
                   </div>
-                  <div className="text-xl font-extrabold text-slate-900 tabular-nums">
+                  <div className="text-2xl font-bold text-slate-900 tabular-nums">
                     {fmt(classPages)} pages
                   </div>
-                  <div className="text-[11px] text-slate-600 tabular-nums">
+                  <div className="text-sm text-slate-600 tabular-nums">
                     {fmt(classBooks)} books × 100 pages each
                   </div>
                 </div>
               </div>
             </div>
+          </div>
+        </>
+      )}
 
-            <div className="w-full flex justify-end">
-              <button
-                type="button"
-                onClick={() => setStage('spotter')}
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors cursor-pointer"
-              >
-                <span>Next: 4-Digit vs 5-Digit Quiz</span>
-                <ArrowRight size={16} />
-              </button>
-            </div>
-          </motion.div>
-        )}
+      {slide === 4 && (
+        <>
+          <div className="flex items-center justify-end gap-3 shrink-0">
+            <StepDots
+              total={SPOTTER_ITEMS.length}
+              current={spotIdx}
+              completed={SPOTTER_ITEMS.map((item, i) => (spotSolvedMap[item.id] ? i : -1)).filter((i) => i >= 0)}
+              onSelect={selectSpot}
+            />
+          </div>
 
-        {/* STEP 3: 4-DIGIT VS 5-DIGIT SPOTTER (CLASSROOM, TREE, VILLAGE/TOWN) */}
-        {stage === 'spotter' && (
-          <motion.div
-            key={`p17-spot-${currentSpot.id}`}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.24 }}
-            className="w-full max-w-3xl mx-auto flex flex-col items-center text-center px-2"
-          >
-            <div className="flex items-center gap-2 mb-4">
-              <button
-                type="button"
-                onClick={() => {
-                  if (spotIdx > 0) {
-                    setSpotIdx((i) => i - 1);
-                    setSpotSolved(false);
-                    setSpotWrong(null);
-                  } else {
-                    setStage('school-lab');
-                  }
-                }}
-                className="p-1.5 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-slate-800 cursor-pointer"
-              >
-                <ChevronLeft size={15} />
-              </button>
-
-              <span
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${currentSpot.badgeClass}`}
-              >
-                {currentSpot.icon}
-                <span>{currentSpot.context}</span>
-              </span>
-
-              <span className="text-xs font-semibold text-slate-400 tabular-nums">
-                {spotIdx + 1} / {SPOTTER_ITEMS.length}
-              </span>
-            </div>
-
-            <p className="text-sm sm:text-base font-medium text-slate-500 mb-2">
+          <div className="flex-1 min-h-0 flex flex-col items-center justify-center text-center gap-5">
+            <QuestionHeader centered>
               Is this count usually a 4-digit or 5-digit number?
-            </p>
+            </QuestionHeader>
 
-            <h1 className="text-2xl sm:text-4xl font-bold text-slate-900 tracking-tight leading-snug mb-3 text-balance">
-              {currentSpot.title}
-            </h1>
+            <span className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-sm font-semibold border ${currentSpot.badgeClass}`}>
+              {currentSpot.icon}
+              <span>{currentSpot.context}</span>
+            </span>
 
-            <p className="text-sm font-semibold text-blue-600 mb-7 tabular-nums">
-              Estimate: {currentSpot.exampleEstimate}
-            </p>
+            <div>
+              <h3 className="text-3xl font-bold text-slate-900 leading-snug mb-2">
+                {currentSpot.title}
+              </h3>
+              <p className="text-lg font-semibold text-blue-600 tabular-nums">
+                Estimate: {currentSpot.exampleEstimate}
+              </p>
+            </div>
 
-            {/* 2 Clean Choice Cards */}
-            <div className="w-full max-w-xl grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-6">
+            <div className="w-full max-w-xl grid grid-cols-2 gap-4">
               {(['4-digit', '5-digit'] as const).map((choice) => {
                 const isCorrect = choice === currentSpot.digitType;
                 const isWrong = spotWrong === choice;
@@ -670,22 +603,22 @@ export const Page17: React.FC = () => {
                   <motion.button
                     key={choice}
                     type="button"
-                    disabled={spotSolved}
+                    disabled={isSpotSolved}
                     onClick={() => handleSpotPick(choice)}
                     animate={isWrong ? { x: [0, -6, 6, -4, 4, 0] } : { x: 0 }}
-                    transition={{ duration: 0.3 }}
-                    className={`px-6 py-4 rounded-2xl border-2 transition-colors ${
-                      spotSolved && isCorrect
+                    transition={{ duration: 0.28 }}
+                    className={`px-6 py-5 rounded-2xl border-2 transition-colors ${
+                      isSpotSolved && isCorrect
                         ? 'bg-emerald-50 border-emerald-500 text-emerald-800 cursor-default'
                         : isWrong
                         ? 'bg-rose-50 border-rose-400 text-rose-700 cursor-pointer'
-                        : spotSolved
+                        : isSpotSolved
                         ? 'bg-slate-50 border-slate-200 text-slate-400 cursor-default'
                         : 'bg-white hover:bg-blue-50 border-slate-200 hover:border-blue-400 text-slate-900 cursor-pointer'
                     }`}
                   >
-                    <div className="text-2xl font-extrabold">{choice}</div>
-                    <div className="text-xs font-semibold opacity-75 tabular-nums mt-0.5">
+                    <div className="text-2xl font-bold">{choice}</div>
+                    <div className="text-sm font-semibold opacity-75 tabular-nums mt-0.5">
                       ({rangeLabel})
                     </div>
                   </motion.button>
@@ -693,99 +626,25 @@ export const Page17: React.FC = () => {
               })}
             </div>
 
-            <div className="min-h-[60px] flex items-center justify-center">
-              <AnimatePresence mode="wait">
-                {spotWrong && !spotSolved && (
-                  <motion.div
-                    key="p17-spot-wrong"
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0 }}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-medium"
-                  >
-                    <XCircle size={17} className="shrink-0" />
-                    <span>Count the digits in {currentSpot.exampleEstimate}!</span>
-                  </motion.div>
-                )}
+            {isSpotSolved && (
+              <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-base font-semibold">
+                <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
+                <span>{currentSpot.explanation}</span>
+              </div>
+            )}
+          </div>
+        </>
+      )}
 
-                {spotSolved && (
-                  <motion.div
-                    key="p17-spot-solved"
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0 }}
-                    className="flex flex-wrap items-center justify-center gap-3"
-                  >
-                    <div className="inline-flex items-center gap-2.5 px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm font-semibold">
-                      <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
-                      <span>{currentSpot.explanation}</span>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleNextSpot}
-                      className="inline-flex items-center gap-1.5 px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors cursor-pointer"
-                    >
-                      <span>{spotIdx < SPOTTER_ITEMS.length - 1 ? 'Next' : 'Finish'}</span>
-                      <ArrowRight size={16} />
-                    </button>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          </motion.div>
-        )}
-
-        {/* SUMMARY */}
-        {stage === 'complete' && (
-          <motion.div
-            key="p17-complete"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.28 }}
-            className="w-full max-w-2xl mx-auto flex flex-col items-center justify-center text-center px-4"
-          >
-            <div className="mb-3">
-              <Mascot3D mood="dance" width={128} height={136} />
-            </div>
-
-            <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight leading-tight mb-2">
-              Large Numbers <span className="text-emerald-600">Are Everywhere</span>!
-            </h1>
-
-            <p className="text-sm sm:text-base text-slate-600 mb-5 max-w-lg">
-              You learned how everyday small counts multiply into 4-digit and 5-digit numbers:
-            </p>
-
-            <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-6 text-left">
-              {SPOTTER_ITEMS.map((item) => (
-                <div
-                  key={item.id}
-                  className="rounded-xl border border-slate-200 bg-white px-4 py-3 flex items-center justify-between gap-2"
-                >
-                  <div className="min-w-0">
-                    <span className="text-[11px] font-bold text-blue-600">{item.context}</span>
-                    <div className="text-xs font-medium text-slate-700 truncate">{item.title}</div>
-                  </div>
-                  <span className="text-xs font-extrabold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
-                    {item.digitType}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={handleResetAll}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200 hover:border-slate-300 font-semibold text-sm transition-colors cursor-pointer"
-            >
-              <RotateCcw size={15} />
-              <span>Explore Again</span>
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+      <BottomActionDock
+        statusText={statusText}
+        statusTone={statusTone}
+        mascotMood={sezyMood}
+        showMascot={slide > 1}
+        actionLabel={actionLabel}
+        onAction={onAction}
+        onPrevious={onPrevious}
+      />
+    </LessonStage>
   );
 };

@@ -9,6 +9,7 @@ interface AppContextType extends AppState {
   toggleRevealAnswers: () => void;
   togglePointerMode: () => void;
   toggleDrawMode: () => void;
+  completeChapter: () => void;
   nextTopic: () => void;
   prevTopic: () => void;
 }
@@ -22,16 +23,21 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [revealAnswers, setRevealAnswers] = useState(false);
   const [isPointerMode, setIsPointerMode] = useState(false);
   const [isDrawMode, setIsDrawMode] = useState(false);
+  const [isChapterCompleted, setIsChapterCompleted] = useState(false);
 
   const setCurrentTopic = (id: TopicId) => {
     setCurrentTopicId(id);
     setRevealAnswers(false);
+    setIsChapterCompleted(false);
   };
 
   const markCompleted = (id: TopicId) => {
-    if (!completedTopics.includes(id)) {
-      setCompletedTopics((prev) => [...prev, id]);
-    }
+    setCompletedTopics((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  };
+
+  const completeChapter = () => {
+    markCompleted(currentTopicId);
+    setIsChapterCompleted(true);
   };
 
   const nextTopic = () => {
@@ -40,21 +46,27 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       markCompleted(currentTopicId);
       setCurrentTopicId(roadmap[currentIndex + 1].id);
       setRevealAnswers(false);
+      setIsChapterCompleted(false);
     }
   };
 
   const prevTopic = () => {
+    if (isChapterCompleted) {
+      setIsChapterCompleted(false);
+      return;
+    }
     const currentIndex = roadmap.findIndex((t) => t.id === currentTopicId);
     if (currentIndex > 0) {
       setCurrentTopicId(roadmap[currentIndex - 1].id);
       setRevealAnswers(false);
+      setIsChapterCompleted(false);
     }
   };
 
-  const toggleTeacherMode = () => setIsTeacherMode(!isTeacherMode);
-  const toggleRevealAnswers = () => setRevealAnswers(!revealAnswers);
-  const togglePointerMode = () => setIsPointerMode(!isPointerMode);
-  const toggleDrawMode = () => setIsDrawMode(!isDrawMode);
+  const toggleTeacherMode = () => setIsTeacherMode((prev) => !prev);
+  const toggleRevealAnswers = () => setRevealAnswers((prev) => !prev);
+  const togglePointerMode = () => setIsPointerMode((prev) => !prev);
+  const toggleDrawMode = () => setIsDrawMode((prev) => !prev);
 
   return (
     <AppContext.Provider
@@ -65,12 +77,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         revealAnswers,
         isPointerMode,
         isDrawMode,
+        isChapterCompleted,
         setCurrentTopic,
         markCompleted,
         toggleTeacherMode,
         toggleRevealAnswers,
         togglePointerMode,
         toggleDrawMode,
+        completeChapter,
         nextTopic,
         prevTopic,
       }}

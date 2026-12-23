@@ -1,12 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { ArrowRight, CheckCircle2, RotateCcw, XCircle } from 'lucide-react';
+import { motion } from 'motion/react';
+import { CheckCircle2 } from 'lucide-react';
 import { useMascot } from '../../context/MascotContext';
 import { useAppContext } from '../../context/AppContext';
-import { useDoubleTapHandler } from '../../hooks/useTapNavigation';
-import { Mascot3D } from '../mascot/Mascot3D';
-
-type Page14Stage = 'play' | 'complete';
+import { MascotMood } from '../mascot/mascotTypes';
+import {
+  LessonStage,
+  LessonTopBar,
+  QuestionHeader,
+  OpenIntroCanvas,
+  StepDots,
+  BottomActionDock,
+} from '../ui/LessonLayout';
 
 interface PairLineSpec {
   option: string;
@@ -14,7 +19,6 @@ interface PairLineSpec {
   mid: number;
   end: number;
   points: [number, number];
-  correctTarget?: number;
 }
 
 interface RoundingQnaItem {
@@ -25,6 +29,7 @@ interface RoundingQnaItem {
   promptSuffix: string;
   options: string[];
   correctAnswer: string;
+  clueNote: string;
   successNote: string;
   pairLines?: PairLineSpec[];
 }
@@ -33,14 +38,15 @@ const QNA_QUESTIONS: RoundingQnaItem[] = [
   {
     id: '2a',
     tag: 'Q2 (a)',
-    promptPrefix: 'Which two numbers have the same ',
+    promptPrefix: '2. (a) Which two numbers have the same ',
     highlight: 'nearest ten',
     promptSuffix: '?',
     options: ['42 and 44', '42 and 47', '34 and 38', '51 and 56'],
     correctAnswer: '42 and 44',
+    clueNote: 'Check which pair lies on the same side of the halfway mark 45.',
     successNote: 'Both 42 and 44 have 40 as their nearest ten!',
     pairLines: [
-      { option: '42 and 44', start: 40, mid: 45, end: 50, points: [42, 44], correctTarget: 40 },
+      { option: '42 and 44', start: 40, mid: 45, end: 50, points: [42, 44] },
       { option: '42 and 47', start: 40, mid: 45, end: 50, points: [42, 47] },
       { option: '34 and 38', start: 30, mid: 35, end: 40, points: [34, 38] },
       { option: '51 and 56', start: 50, mid: 55, end: 60, points: [51, 56] },
@@ -49,15 +55,16 @@ const QNA_QUESTIONS: RoundingQnaItem[] = [
   {
     id: '2b',
     tag: 'Q2 (b)',
-    promptPrefix: 'Which two numbers have the same ',
+    promptPrefix: '2. (b) Which two numbers have the same ',
     highlight: 'nearest hundred',
     promptSuffix: '?',
     options: ['230 and 270', '315 and 342', '445 and 465', '620 and 680'],
     correctAnswer: '315 and 342',
+    clueNote: 'Look for a pair where both numbers are below the halfway mark 350.',
     successNote: 'Both 315 and 342 have 300 as their nearest hundred!',
     pairLines: [
       { option: '230 and 270', start: 200, mid: 250, end: 300, points: [230, 270] },
-      { option: '315 and 342', start: 300, mid: 350, end: 400, points: [315, 342], correctTarget: 300 },
+      { option: '315 and 342', start: 300, mid: 350, end: 400, points: [315, 342] },
       { option: '445 and 465', start: 400, mid: 450, end: 500, points: [445, 465] },
       { option: '620 and 680', start: 600, mid: 650, end: 700, points: [620, 680] },
     ],
@@ -65,54 +72,57 @@ const QNA_QUESTIONS: RoundingQnaItem[] = [
   {
     id: '2c',
     tag: 'Q2 (c)',
-    promptPrefix: 'Which two numbers have the same ',
+    promptPrefix: '2. (c) Which two numbers have the same ',
     highlight: 'nearest thousand',
     promptSuffix: '?',
     options: ['2,300 and 2,700', '4,400 and 4,600', '5,120 and 5,480', '7,250 and 7,890'],
     correctAnswer: '5,120 and 5,480',
+    clueNote: 'Both 5,120 and 5,480 sit below 5,500 on the number line.',
     successNote: 'Both 5,120 and 5,480 have 5,000 as their nearest thousand!',
     pairLines: [
       { option: '2,300 and 2,700', start: 2000, mid: 2500, end: 3000, points: [2300, 2700] },
       { option: '4,400 and 4,600', start: 4000, mid: 4500, end: 5000, points: [4400, 4600] },
-      { option: '5,120 and 5,480', start: 5000, mid: 5500, end: 6000, points: [5120, 5480], correctTarget: 5000 },
+      { option: '5,120 and 5,480', start: 5000, mid: 5500, end: 6000, points: [5120, 5480] },
       { option: '7,250 and 7,890', start: 7000, mid: 7500, end: 8000, points: [7250, 7890] },
     ],
   },
   {
     id: '3a',
     tag: 'Q3 (a)',
-    promptPrefix: 'Which number has the same ',
-    highlight: 'nearest\u00A0ten and nearest\u00A0hundred',
+    promptPrefix: '3. (a) Which number has the same ',
+    highlight: 'nearest ten and nearest hundred',
     promptSuffix: '?',
     options: ['426', '438', '402', '463'],
     correctAnswer: '402',
+    clueNote: '402 is between 400 and 410, so its nearest ten is 400 and its nearest hundred is also 400.',
     successNote: 'For 402, the nearest ten is 400 and the nearest hundred is also 400!',
   },
   {
     id: '3b',
     tag: 'Q3 (b)',
-    promptPrefix: 'Which number has the same ',
-    highlight: 'nearest\u00A0hundred and nearest\u00A0thousand',
+    promptPrefix: '3. (b) Which number has the same ',
+    highlight: 'nearest hundred and nearest thousand',
     promptSuffix: '?',
     options: ['3,025', '3,140', '3,620', '4,310'],
     correctAnswer: '3,025',
+    clueNote: '3,025 is close to 3,000, so both its nearest hundred and nearest thousand are 3,000.',
     successNote: 'For 3,025, the nearest hundred is 3,000 and the nearest thousand is also 3,000!',
   },
   {
     id: '3c',
     tag: 'Q3 (c)',
-    promptPrefix: 'Which number has the same ',
-    highlight: 'nearest\u00A0ten, hundred and thousand',
+    promptPrefix: '3. (c) Which number has the same ',
+    highlight: 'nearest ten, hundred and thousand',
     promptSuffix: '?',
     options: ['2,030', '2,104', '2,003', '2,498'],
     correctAnswer: '2,003',
+    clueNote: 'Look for a number within 4 units of 2,000 so even the nearest ten is 2,000.',
     successNote: 'For 2,003, the nearest ten, hundred, and thousand are all 2,000!',
   },
 ];
 
 const fmt = (n: number) => n.toLocaleString('en-IN');
 
-// Bare Number Line SVG (zero container boxes — just clean lines, ticks & numbers)
 interface BareRulerProps {
   caption?: string;
   start: number;
@@ -144,7 +154,7 @@ const BareNumberLine: React.FC<BareRulerProps> = ({
   const leftX = 36;
   const rightX = 444;
   const span = rightX - leftX;
-  const lineY = 58;
+  const lineY = 54;
   const toX = (val: number) => leftX + ((val - start) / (end - start)) * span;
 
   const ticks: number[] = [];
@@ -155,23 +165,21 @@ const BareNumberLine: React.FC<BareRulerProps> = ({
   return (
     <div className="w-full">
       {caption && (
-        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-0.5 pl-2">
+        <div className="text-sm font-semibold text-slate-600 mb-0.5 pl-2">
           {caption}
         </div>
       )}
-      <svg viewBox="0 0 480 98" className="w-full h-auto overflow-visible">
-        {/* Horizontal axis line */}
+      <svg viewBox="0 0 480 90" className="w-full h-auto overflow-visible">
         <line
           x1={leftX - 8}
           y1={lineY}
           x2={rightX + 8}
           y2={lineY}
           stroke="#475569"
-          strokeWidth="2.5"
+          strokeWidth="2.4"
           strokeLinecap="round"
         />
 
-        {/* Ticks & benchmark labels below line */}
         {ticks.map((v) => {
           const x = toX(v);
           const isEnd = v === start || v === end;
@@ -192,9 +200,9 @@ const BareNumberLine: React.FC<BareRulerProps> = ({
               {isMain && (
                 <text
                   x={x}
-                  y={lineY + 26}
+                  y={lineY + 25}
                   textAnchor="middle"
-                  fontSize={isEnd ? '13' : '11.5'}
+                  fontSize={isEnd ? '12.5' : '11'}
                   fontWeight={isEnd ? '800' : '600'}
                   fill={isEnd ? '#0F172A' : '#64748B'}
                   style={{ fontVariantNumeric: 'tabular-nums' }}
@@ -206,7 +214,6 @@ const BareNumberLine: React.FC<BareRulerProps> = ({
           );
         })}
 
-        {/* Option Dots & Number Labels Above Line */}
         {markers.map((m) => {
           const x = toX(m.value);
           const isCorrect = m.optKey === correctOpt;
@@ -251,7 +258,7 @@ const BareNumberLine: React.FC<BareRulerProps> = ({
                 x={x}
                 y={lineY - 20 + dy}
                 textAnchor="middle"
-                fontSize={isHovered || (solved && isCorrect) ? '14' : '12.5'}
+                fontSize={isHovered || (solved && isCorrect) ? '13.5' : '12'}
                 fontWeight="800"
                 fill={textColor}
                 style={{ fontVariantNumeric: 'tabular-nums' }}
@@ -266,16 +273,14 @@ const BareNumberLine: React.FC<BareRulerProps> = ({
   );
 };
 
-// Left-column bare visualization tailored to each question (NO boxes/borders)
 const LeftNumberLineViz: React.FC<{
   item: RoundingQnaItem;
   hoveredOpt: string | null;
   solved: boolean;
 }> = ({ item, hoveredOpt, solved }) => {
-  // Q2(a), Q2(b), Q2(c): 4 stacked bare number lines showing each pair's positions around the halfway mark
   if (item.pairLines) {
     return (
-      <div className="w-full flex flex-col gap-1.5 py-2">
+      <div className="w-full flex flex-col gap-1 py-1">
         {item.pairLines.map((line) => (
           <BareNumberLine
             key={line.option}
@@ -296,10 +301,9 @@ const LeftNumberLineViz: React.FC<{
     );
   }
 
-  // Q3(a): Nearest ten AND nearest hundred (400..500 with every 10 ticked)
   if (item.id === '3a') {
     return (
-      <div className="w-full flex flex-col gap-5 py-2">
+      <div className="w-full flex flex-col gap-4 py-1">
         <BareNumberLine
           caption="Between 400 and 500 (tens ticked)"
           start={400}
@@ -331,10 +335,9 @@ const LeftNumberLineViz: React.FC<{
     );
   }
 
-  // Q3(b): Nearest hundred AND nearest thousand (3,000..4,000 & 4,000..5,000)
   if (item.id === '3b') {
     return (
-      <div className="w-full flex flex-col gap-5 py-2">
+      <div className="w-full flex flex-col gap-4 py-1">
         <BareNumberLine
           caption="From 3,000 to 4,000 (hundreds ticked)"
           start={3000}
@@ -365,9 +368,8 @@ const LeftNumberLineViz: React.FC<{
     );
   }
 
-  // Q3(c): Nearest ten, hundred AND thousand (2,000..3,000 + zoomed 2,000..2,100)
   return (
-    <div className="w-full flex flex-col gap-5 py-2">
+    <div className="w-full flex flex-col gap-4 py-1">
       <BareNumberLine
         caption="Thousands & Hundreds (2,000 to 3,000)"
         start={2000}
@@ -403,165 +405,199 @@ const LeftNumberLineViz: React.FC<{
 };
 
 export const Page14: React.FC = () => {
-  const { setMascot, setMascotVisible, stopTimer } = useMascot();
-  const { revealAnswers, markCompleted, nextTopic, prevTopic } = useAppContext();
+  const { setMascotVisible, stopTimer } = useMascot();
+  const { revealAnswers, markCompleted, nextTopic } = useAppContext();
 
-  const [stage, setStage] = useState<Page14Stage>('play');
-  const [questionIdx, setQuestionIdx] = useState<number>(0);
-  const [solved, setSolved] = useState<boolean>(false);
+  const [slide, setSlide] = useState(1);
+  const [completedSlides, setCompletedSlides] = useState<number[]>([]);
+  const [showClue, setShowClue] = useState(false);
+  const [showAnswer, setShowAnswer] = useState(false);
+
+  const [questionIdx, setQuestionIdx] = useState(0);
+  const [solvedMap, setSolvedMap] = useState<Record<string, boolean>>({});
   const [wrongOpt, setWrongOpt] = useState<string | null>(null);
   const [hoveredOpt, setHoveredOpt] = useState<string | null>(null);
   const wrongTimerRef = useRef<number | null>(null);
 
   const currentQ = QNA_QUESTIONS[questionIdx];
-  const isLast = questionIdx === QNA_QUESTIONS.length - 1;
+  const isCurrentSolved = !!solvedMap[currentQ.id] || revealAnswers;
+  const effectiveShowAnswer = showAnswer || revealAnswers;
 
   useEffect(() => {
-    setMascotVisible(stage === 'play');
+    setMascotVisible(false);
     stopTimer();
-    if (stage === 'play') {
-      setMascot('curious');
-    }
     return () => {
       if (wrongTimerRef.current) window.clearTimeout(wrongTimerRef.current);
       stopTimer();
     };
-  }, [stage, setMascot, setMascotVisible, stopTimer]);
-
-  // Teacher Mode "Reveal Answers" support
-  useEffect(() => {
-    if (revealAnswers && stage === 'play') {
-      setSolved(true);
-      setWrongOpt(null);
-      setMascot('dance');
-    }
-  }, [revealAnswers, stage, setMascot]);
+  }, [setMascotVisible, stopTimer]);
 
   const handleOptionPick = (opt: string) => {
-    if (solved) return;
-
+    if (isCurrentSolved) return;
     if (opt === currentQ.correctAnswer) {
-      setSolved(true);
       setWrongOpt(null);
-      setMascot('dance');
-      if (isLast) {
-        markCompleted('page-14');
-      }
+      setSolvedMap((prev) => {
+        const next = { ...prev, [currentQ.id]: true };
+        if (Object.keys(next).length === QNA_QUESTIONS.length) {
+          setCompletedSlides((cs) => (cs.includes(2) ? cs : [...cs, 2]));
+          markCompleted('page-14');
+        }
+        return next;
+      });
     } else {
       setWrongOpt(opt);
-      setMascot('sad');
       if (wrongTimerRef.current) window.clearTimeout(wrongTimerRef.current);
-      wrongTimerRef.current = window.setTimeout(() => {
-        setWrongOpt(null);
-      }, 1400);
+      wrongTimerRef.current = window.setTimeout(() => setWrongOpt(null), 1500);
     }
   };
 
-  const handleNext = () => {
-    if (isLast) {
-      markCompleted('page-14');
-      setStage('complete');
-    } else {
-      setQuestionIdx((i) => i + 1);
-      setSolved(false);
-      setWrongOpt(null);
-      setHoveredOpt(null);
-      setMascot('curious');
-    }
-  };
-
-  const handleRestart = () => {
-    setQuestionIdx(0);
-    setSolved(false);
+  const selectQuestion = (idx: number) => {
+    setQuestionIdx(idx);
     setWrongOpt(null);
     setHoveredOpt(null);
-    setStage('play');
-    setMascot('curious');
+    setShowClue(false);
+    setShowAnswer(false);
   };
 
-  const handleRootTap = useDoubleTapHandler(
-    () => {
-      if (stage === 'play' && solved) {
-        handleNext();
-      } else if (stage === 'complete') {
-        nextTopic();
-      }
-    },
-    () => {
-      if (stage === 'complete') {
-        setStage('play');
-      } else if (stage === 'play') {
-        if (questionIdx > 0) {
-          setQuestionIdx((i) => i - 1);
-          setSolved(false);
-          setWrongOpt(null);
-          setHoveredOpt(null);
-          setMascot('curious');
-        } else {
-          prevTopic();
-        }
-      }
+  const handleReset = () => {
+    if (wrongTimerRef.current) window.clearTimeout(wrongTimerRef.current);
+    setWrongOpt(null);
+    setHoveredOpt(null);
+    setShowClue(false);
+    setShowAnswer(false);
+    if (slide === 1) {
+      setSolvedMap({});
+      setCompletedSlides([]);
+      setQuestionIdx(0);
+    } else if (slide === 2) {
+      setSolvedMap((prev) => {
+        const next = { ...prev };
+        delete next[currentQ.id];
+        return next;
+      });
+    } else {
+      setSlide(2);
     }
-  );
+  };
+
+  const sezyMood: MascotMood =
+    slide === 3 ? 'dance' : isCurrentSolved ? 'dance' : wrongOpt ? 'sad' : 'curious';
+
+  let statusText = 'Tap Start Activity to solve Q2 and Q3 rounding challenges using the number lines.';
+  let statusTone: 'neutral' | 'success' | 'error' = 'neutral';
+  let actionLabel = 'Start Activity';
+  let onAction = () => {
+    setCompletedSlides((prev) => (prev.includes(1) ? prev : [...prev, 1]));
+    setSlide(2);
+  };
+  let onPrevious: (() => void) | undefined = undefined;
+
+  if (slide === 2) {
+    onPrevious = () => {
+      if (questionIdx > 0) selectQuestion(questionIdx - 1);
+      else setSlide(1);
+    };
+    if (wrongOpt) {
+      statusTone = 'error';
+      statusText = 'Not quite! Check the number line positions around the halfway mark.';
+    } else if (isCurrentSolved) {
+      statusTone = 'success';
+      statusText = currentQ.successNote;
+    } else {
+      statusText = 'Inspect the number lines on the left and tap the correct option.';
+    }
+
+    if (questionIdx < QNA_QUESTIONS.length - 1) {
+      actionLabel = 'Next Step';
+      onAction = () => selectQuestion(questionIdx + 1);
+    } else {
+      actionLabel = 'Next Slide';
+      onAction = () => {
+        setCompletedSlides((prev) => (prev.includes(2) ? prev : [...prev, 2]));
+        setSlide(3);
+        setShowClue(false);
+        setShowAnswer(false);
+      };
+    }
+  } else if (slide === 3) {
+    onPrevious = () => setSlide(2);
+    statusTone = 'success';
+    statusText = 'All 6 rounding challenges in Q2 and Q3 are complete!';
+    actionLabel = 'Next Page';
+    onAction = () => {
+      markCompleted('page-14');
+      nextTopic();
+    };
+  }
 
   return (
-    <div
-      onClick={handleRootTap}
-      className={`w-full h-full flex flex-col items-center justify-center relative select-none overflow-y-auto px-4 sm:px-8 py-6 ${
-        (stage === 'play' && solved) || stage === 'complete' ? 'cursor-pointer' : 'cursor-default'
-      }`}
-    >
-      <AnimatePresence mode="wait">
-        {stage === 'play' && (
-          <motion.div
-            key={`p14-qna-${currentQ.id}`}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25, ease: 'easeOut' }}
-            className="w-full max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-[1.05fr_1fr] gap-8 lg:gap-12 items-center"
-          >
-            {/* LEFT SIDE: BARE NUMBER LINE VISUALIZATION (NO BOX/BORDER) */}
+    <LessonStage>
+      <LessonTopBar
+        topicId="page-14"
+        subtitle={
+          slide === 1
+            ? 'Introduction'
+            : slide === 2
+            ? `${currentQ.tag} (${questionIdx + 1} of ${QNA_QUESTIONS.length})`
+            : 'Completed Summary'
+        }
+        totalSlides={3}
+        currentSlide={slide}
+        completedSlides={completedSlides}
+        onSelectSlide={(s) => {
+          setSlide(s);
+          setShowClue(false);
+          setShowAnswer(false);
+        }}
+        clueText={slide === 2 ? currentQ.clueNote : 'Compare numbers to their nearest 10, 100, and 1,000.'}
+        answerText={
+          slide === 2
+            ? `${currentQ.tag}: ${currentQ.correctAnswer} — ${currentQ.successNote}`
+            : 'Q2: 42 & 44, 315 & 342, 5,120 & 5,480 | Q3: 402, 3,025, 2,003'
+        }
+        showClue={showClue}
+        showAnswer={effectiveShowAnswer}
+        onToggleClue={() => setShowClue((p) => !p)}
+        onToggleAnswer={() => setShowAnswer((p) => !p)}
+        onReset={handleReset}
+      />
+
+      {slide === 1 && (
+        <OpenIntroCanvas
+          badgeText="Let Us Do · Q2 & Q3 · Book p. 8–9"
+          title="Pairs & Same-Rounding Numbers"
+          description="Use the number lines to find pairs of numbers with the same nearest 10, 100, or 1,000, and discover numbers that round to the exact same value across multiple places!"
+          mascotMood="wave"
+        />
+      )}
+
+      {slide === 2 && (
+        <>
+          <div className="flex items-center justify-between gap-3 shrink-0">
+            <QuestionHeader>
+              {currentQ.promptPrefix}
+              <span className="text-blue-600">{currentQ.highlight}</span>
+              {currentQ.promptSuffix}
+            </QuestionHeader>
+            <StepDots
+              total={QNA_QUESTIONS.length}
+              current={questionIdx}
+              completed={QNA_QUESTIONS.map((q, i) => (solvedMap[q.id] ? i : -1)).filter((i) => i >= 0)}
+              onSelect={selectQuestion}
+            />
+          </div>
+
+          <div className="flex-1 min-h-0 grid grid-cols-[1.08fr_1fr] gap-6 items-center">
             <div className="w-full flex flex-col items-start">
-              <LeftNumberLineViz item={currentQ} hoveredOpt={hoveredOpt} solved={solved} />
+              <LeftNumberLineViz
+                item={currentQ}
+                hoveredOpt={hoveredOpt}
+                solved={isCurrentSolved}
+              />
             </div>
 
-            {/* RIGHT SIDE: QUESTION & OPTIONS */}
-            <div className="w-full flex flex-col items-center lg:items-start text-center lg:text-left">
-              {/* Question Progress Pill */}
-              <div className="flex items-center gap-2 mb-3">
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                  {currentQ.tag}
-                </span>
-                <span className="text-xs font-semibold text-gray-500 tabular-nums">
-                  Question {questionIdx + 1} of {QNA_QUESTIONS.length}
-                </span>
-              </div>
-
-              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight leading-snug mb-2 text-balance">
-                {currentQ.promptPrefix}
-                <span
-                  className={`text-blue-600 ${
-                    currentQ.highlight.length <= 20 ? 'whitespace-nowrap' : ''
-                  }`}
-                >
-                  {currentQ.highlight}
-                </span>
-                {currentQ.promptSuffix}
-              </h1>
-              <p className="text-sm text-gray-500 mb-6">
-                Check the number line on the left and tap the right answer.
-              </p>
-
-              <div
-                data-no-tap="true"
-                onClick={(e) => {
-                  if (!solved) e.stopPropagation();
-                }}
-                className={`w-full grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5 ${
-                  solved ? 'cursor-pointer' : 'cursor-default'
-                }`}
-              >
+            <div className="w-full flex flex-col justify-center gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 {currentQ.options.map((opt) => {
                   const isCorrect = opt === currentQ.correctAnswer;
                   const isWrong = wrongOpt === opt;
@@ -570,25 +606,20 @@ export const Page14: React.FC = () => {
                     <motion.button
                       key={opt}
                       type="button"
-                      disabled={solved}
+                      disabled={isCurrentSolved}
                       onMouseEnter={() => setHoveredOpt(opt)}
                       onMouseLeave={() => setHoveredOpt(null)}
-                      onClick={(e) => {
-                        if (!solved) {
-                          e.stopPropagation();
-                          handleOptionPick(opt);
-                        }
-                      }}
+                      onClick={() => handleOptionPick(opt)}
                       animate={isWrong ? { x: [0, -6, 6, -4, 4, 0] } : { x: 0 }}
-                      transition={{ duration: 0.3 }}
-                      className={`px-4 py-3.5 rounded-2xl border-2 text-lg sm:text-xl font-bold tabular-nums transition-colors ${
-                        solved && isCorrect
+                      transition={{ duration: 0.28 }}
+                      className={`px-4 py-4 rounded-2xl border-2 text-xl font-bold tabular-nums transition-colors ${
+                        isCurrentSolved && isCorrect
                           ? 'bg-emerald-50 border-emerald-500 text-emerald-800 cursor-default'
                           : isWrong
                           ? 'bg-rose-50 border-rose-400 text-rose-700 cursor-pointer'
-                          : solved
-                          ? 'bg-gray-50 border-gray-200 text-gray-400 cursor-default'
-                          : 'bg-white hover:bg-blue-50 border-gray-200 hover:border-blue-400 text-gray-900 cursor-pointer'
+                          : isCurrentSolved
+                          ? 'bg-slate-50 border-slate-200 text-slate-400 cursor-default'
+                          : 'bg-white hover:bg-blue-50 border-slate-200 hover:border-blue-400 text-slate-900 cursor-pointer'
                       }`}
                     >
                       {opt}
@@ -597,104 +628,55 @@ export const Page14: React.FC = () => {
                 })}
               </div>
 
-              <div className="min-h-[60px] w-full flex flex-col items-center lg:items-start justify-center gap-3">
-                <AnimatePresence mode="wait">
-                  {wrongOpt && !solved && (
-                    <motion.div
-                      key="p14-wrong"
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0 }}
-                      role="alert"
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-medium"
-                    >
-                      <XCircle size={17} className="shrink-0" />
-                      <span>Wrong answer, try again!</span>
-                    </motion.div>
-                  )}
-
-                  {solved && (
-                    <motion.div
-                      key="p14-solved"
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0 }}
-                      role="status"
-                      className="w-full flex flex-wrap items-center justify-between gap-3"
-                    >
-                      <div className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm font-medium">
-                        <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
-                        <span>{currentQ.successNote}</span>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleNext();
-                        }}
-                        className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors cursor-pointer shrink-0"
-                      >
-                        <span>{isLast ? 'Finish' : 'Next'}</span>
-                        <ArrowRight size={16} />
-                      </button>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
+              {isCurrentSolved && (
+                <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-base font-medium">
+                  <CheckCircle2 size={17} className="text-emerald-600 shrink-0" />
+                  <span>{currentQ.successNote}</span>
+                </div>
+              )}
             </div>
-          </motion.div>
-        )}
+          </div>
+        </>
+      )}
 
-        {stage === 'complete' && (
-          <motion.div
-            key="p14-complete"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.28, ease: 'easeOut' }}
-            className="w-full max-w-2xl mx-auto flex flex-col items-center justify-center text-center px-4"
-          >
-            <div className="mb-3">
-              <Mascot3D mood="dance" width={128} height={136} />
-            </div>
+      {slide === 3 && (
+        <>
+          <QuestionHeader>
+            Summary of Rounding Pairs & Multi-Place Numbers (Q2 & Q3)
+          </QuestionHeader>
 
-            <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 tracking-tight leading-tight mb-2">
-              All <span className="text-emerald-600 whitespace-nowrap">6 Questions</span> Solved!
-            </h1>
-
-            <p className="text-sm sm:text-base text-gray-600 mb-6">
-              You mastered rounding pairs and numbers across tens, hundreds, and thousands.
-            </p>
-
-            <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-6 text-left">
+          <div className="flex-1 min-h-0 flex items-center justify-center">
+            <div className="w-full max-w-3xl grid grid-cols-2 gap-3">
               {QNA_QUESTIONS.map((q) => (
                 <div
                   key={q.id}
-                  className="rounded-xl border border-gray-200 bg-white px-4 py-3 flex items-center justify-between gap-2"
+                  className="rounded-2xl border border-slate-200 bg-white px-5 py-4 flex items-center justify-between gap-3"
                 >
                   <div>
-                    <span className="text-[11px] font-bold text-blue-600">{q.tag}</span>
-                    <div className="text-xs text-gray-600 capitalize">{q.highlight}</div>
+                    <span className="text-sm font-bold text-blue-600">{q.tag}</span>
+                    <div className="text-base font-medium text-slate-700 capitalize">
+                      {q.highlight}
+                    </div>
                   </div>
-                  <span className="text-base font-extrabold text-emerald-700 tabular-nums shrink-0">
+                  <span className="text-lg font-bold text-emerald-700 tabular-nums shrink-0">
                     {q.correctAnswer}
                   </span>
                 </div>
               ))}
             </div>
+          </div>
+        </>
+      )}
 
-            <button
-              type="button"
-              onClick={handleRestart}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-white hover:bg-gray-50 text-gray-700 hover:text-gray-900 border border-gray-200 hover:border-gray-300 font-semibold text-sm transition-colors cursor-pointer"
-            >
-              <RotateCcw size={15} />
-              <span>Practice Again</span>
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+      <BottomActionDock
+        statusText={statusText}
+        statusTone={statusTone}
+        mascotMood={sezyMood}
+        showMascot={slide > 1}
+        actionLabel={actionLabel}
+        onAction={onAction}
+        onPrevious={onPrevious}
+      />
+    </LessonStage>
   );
 };

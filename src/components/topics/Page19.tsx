@@ -1,25 +1,26 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Eye, Info, Lightbulb, Play, RotateCcw, X } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { useMascot } from '../../context/MascotContext';
 import { useAppContext } from '../../context/AppContext';
-import { useDoubleTapHandler } from '../../hooks/useTapNavigation';
 import { Mascot3D } from '../mascot/Mascot3D';
 import { MascotMood } from '../mascot/mascotTypes';
+import {
+  LessonStage,
+  LessonTopBar,
+  QuestionHeader,
+  OpenIntroCanvas,
+  BottomActionDock,
+} from '../ui/LessonLayout';
 
-type Page19Stage = 'intro' | 'play' | 'complete';
 type PileKey = 'A' | 'B';
 type FirstPlayer = 'you' | 'sezy';
 
-const BOARD_WIDTH = 1040;
-const BOARD_HEIGHT = 590;
-
 const PILE_SIZE_OPTIONS = [1, 2, 3, 7] as const;
 
-// Smooth stone pebble widths from top (smallest) to bottom (widest)
 const getStoneWidth = (indexFromBottom: number, totalStart: number) => {
   const ratio = indexFromBottom / Math.max(1, totalStart);
-  return Math.round(156 - ratio * 56); // 156px base -> ~100px top
+  return Math.round(152 - ratio * 54);
 };
 
 interface AutoStep {
@@ -33,7 +34,7 @@ const buildAutoScript = (size: number): AutoStep[] => {
   if (size === 1) {
     return [
       { pile: 'A', count: 1, who: 'Sanju', note: 'Sanju takes 1 from Pile A.' },
-      { pile: 'B', count: 1, who: 'Mira', note: 'Mira mirrors: takes 1 from Pile B and WINS!' },
+      { pile: 'B', count: 1, who: 'Mira', note: 'Mira mirrors: takes 1 from Pile B and wins!' },
     ];
   }
   if (size === 2) {
@@ -41,7 +42,7 @@ const buildAutoScript = (size: number): AutoStep[] => {
       { pile: 'A', count: 1, who: 'Sanju', note: 'Sanju takes 1 from Pile A.' },
       { pile: 'B', count: 1, who: 'Mira', note: 'Mira mirrors: takes 1 from Pile B (1 & 1).' },
       { pile: 'A', count: 1, who: 'Sanju', note: 'Sanju takes the last 1 from Pile A.' },
-      { pile: 'B', count: 1, who: 'Mira', note: 'Mira takes the last 1 from Pile B and WINS!' },
+      { pile: 'B', count: 1, who: 'Mira', note: 'Mira takes the last 1 from Pile B and wins!' },
     ];
   }
   if (size === 3) {
@@ -49,43 +50,40 @@ const buildAutoScript = (size: number): AutoStep[] => {
       { pile: 'A', count: 2, who: 'Sanju', note: 'Sanju takes 2 from Pile A.' },
       { pile: 'B', count: 2, who: 'Mira', note: 'Mira mirrors: takes 2 from Pile B (1 & 1).' },
       { pile: 'B', count: 1, who: 'Sanju', note: 'Sanju takes 1 from Pile B.' },
-      { pile: 'A', count: 1, who: 'Mira', note: 'Mira takes the last pebble from Pile A and WINS!' },
+      { pile: 'A', count: 1, who: 'Mira', note: 'Mira takes the last pebble from Pile A and wins!' },
     ];
   }
-  // size === 7
   return [
     { pile: 'A', count: 3, who: 'Sanju', note: 'Sanju takes 3 from Pile A (leaves 4 & 7).' },
     { pile: 'B', count: 3, who: 'Mira', note: 'Mira mirrors: takes 3 from Pile B (4 & 4 equal!).' },
     { pile: 'B', count: 2, who: 'Sanju', note: 'Sanju takes 2 from Pile B (leaves 4 & 2).' },
     { pile: 'A', count: 2, who: 'Mira', note: 'Mira mirrors: takes 2 from Pile A (2 & 2 equal!).' },
     { pile: 'A', count: 2, who: 'Sanju', note: 'Sanju empties Pile A (takes 2).' },
-    { pile: 'B', count: 2, who: 'Mira', note: 'Mira empties Pile B (takes last 2) and WINS!' },
+    { pile: 'B', count: 2, who: 'Mira', note: 'Mira empties Pile B (takes last 2) and wins!' },
   ];
 };
 
 export const Page19: React.FC = () => {
   const { setMascotVisible, stopTimer } = useMascot();
-  const { revealAnswers, markCompleted, nextTopic, prevTopic } = useAppContext();
+  const { revealAnswers, markCompleted, nextTopic } = useAppContext();
 
-  const [stage, setStage] = useState<Page19Stage>('intro');
-  const viewportRef = useRef<HTMLDivElement | null>(null);
-  const [boardScale, setBoardScale] = useState<number>(1);
+  const [slide, setSlide] = useState(1);
+  const [completedSlides, setCompletedSlides] = useState<number[]>([]);
+  const [showClue, setShowClue] = useState(false);
+  const [showAnswer, setShowAnswer] = useState(false);
 
   const [pileSize, setPileSize] = useState<number>(7);
   const [firstPlayer, setFirstPlayer] = useState<FirstPlayer>('sezy');
 
   const [piles, setPiles] = useState<{ A: number; B: number }>({ A: 7, B: 7 });
-  const [isYourTurn, setIsYourTurn] = useState<boolean>(false);
+  const [isYourTurn, setIsYourTurn] = useState(false);
   const [winner, setWinner] = useState<'you' | 'sezy' | 'mira' | null>(null);
-  const [statusMsg, setStatusMsg] = useState<string>('Sezy goes first...');
+  const [statusMsg, setStatusMsg] = useState('Sezy goes first...');
 
   const [hoverPick, setHoverPick] = useState<{ pile: PileKey; count: number } | null>(null);
-  const [showClue, setShowClue] = useState<boolean>(false);
-  const [showAnswer, setShowAnswer] = useState<boolean>(false);
-  const [showInfo, setShowInfo] = useState<boolean>(false);
-  const [isAutoMode, setIsAutoMode] = useState<boolean>(false);
-
+  const [isAutoMode, setIsAutoMode] = useState(false);
   const timersRef = useRef<number[]>([]);
+  const effectiveShowAnswer = showAnswer || revealAnswers;
 
   const clearTimers = useCallback(() => {
     timersRef.current.forEach((t) => window.clearTimeout(t));
@@ -98,39 +96,8 @@ export const Page19: React.FC = () => {
     return () => {
       clearTimers();
       stopTimer();
-      setMascotVisible(true);
     };
   }, [setMascotVisible, stopTimer, clearTimers]);
-
-  useEffect(() => {
-    const el = viewportRef.current;
-    if (!el) return;
-
-    const updateScale = () => {
-      const rect = el.getBoundingClientRect();
-      const padX = rect.width < 520 ? 12 : 24;
-      const padY = rect.height < 420 ? 10 : 18;
-      const availW = Math.max(200, rect.width - padX);
-      const availH = Math.max(160, rect.height - padY);
-      setBoardScale(Math.min(availW / BOARD_WIDTH, availH / BOARD_HEIGHT, 1.15));
-    };
-
-    updateScale();
-    const ro = new ResizeObserver(updateScale);
-    ro.observe(el);
-    window.addEventListener('resize', updateScale);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener('resize', updateScale);
-    };
-  }, [stage]);
-
-  useEffect(() => {
-    if (revealAnswers && stage === 'play') {
-      setShowClue(false);
-      setShowAnswer(true);
-    }
-  }, [revealAnswers, stage]);
 
   const startRound = useCallback(
     (nextSize: number, nextFirst: FirstPlayer) => {
@@ -152,7 +119,7 @@ export const Page19: React.FC = () => {
 
   // Sezy AI Turn
   useEffect(() => {
-    if (stage !== 'play' || isAutoMode || isYourTurn || winner !== null) return;
+    if (slide !== 2 || isAutoMode || isYourTurn || winner !== null) return;
     if (piles.A === 0 && piles.B === 0) return;
 
     const tid = window.setTimeout(() => {
@@ -160,7 +127,6 @@ export const Page19: React.FC = () => {
       let takeCount = 1;
 
       if (piles.A !== piles.B) {
-        // Winning strategy: equalize both piles!
         if (piles.A > piles.B) {
           takePile = 'A';
           takeCount = piles.A - piles.B;
@@ -169,7 +135,6 @@ export const Page19: React.FC = () => {
           takeCount = piles.B - piles.A;
         }
       } else {
-        // Piles are equal — pick 1..min(3, count) randomly
         takePile = Math.random() < 0.5 ? 'A' : 'B';
         const avail = piles[takePile];
         const maxPick = avail === 1 ? 1 : Math.min(3, avail);
@@ -185,17 +150,15 @@ export const Page19: React.FC = () => {
       if (next.A === 0 && next.B === 0) {
         setWinner('sezy');
         setStatusMsg(`Sezy took the last ${takeCount} from Pile ${takePile} and won!`);
-        const winT = window.setTimeout(() => setStage('complete'), 950);
-        timersRef.current.push(winT);
       } else {
         setIsYourTurn(true);
         setStatusMsg(`Sezy took ${takeCount} from Pile ${takePile}. Your turn!`);
       }
-    }, 850);
+    }, 800);
 
     timersRef.current.push(tid);
     return () => window.clearTimeout(tid);
-  }, [stage, isAutoMode, isYourTurn, winner, piles]);
+  }, [slide, isAutoMode, isYourTurn, winner, piles]);
 
   const handlePlayerPick = (pile: PileKey, count: number) => {
     if (!isYourTurn || isAutoMode || winner !== null || count <= 0 || piles[pile] < count) return;
@@ -210,16 +173,14 @@ export const Page19: React.FC = () => {
     if (next.A === 0 && next.B === 0) {
       setWinner('you');
       setStatusMsg(`You took the last ${count} from Pile ${pile} and WON!`);
+      setCompletedSlides((cs) => (cs.includes(2) ? cs : [...cs, 2]));
       markCompleted('page-19');
-      const winT = window.setTimeout(() => setStage('complete'), 850);
-      timersRef.current.push(winT);
     } else {
       setIsYourTurn(false);
       setStatusMsg(`You took ${count} from Pile ${pile}. Sezy is thinking...`);
     }
   };
 
-  // Slow Auto Mode demonstrating Sanju vs Mira Mirror Strategy
   const handleToggleAuto = () => {
     if (isAutoMode) {
       startRound(pileSize, firstPlayer);
@@ -251,14 +212,29 @@ export const Page19: React.FC = () => {
         if (idx === script.length - 1) {
           setWinner('mira');
           setIsAutoMode(false);
+          setCompletedSlides((cs) => (cs.includes(2) ? cs : [...cs, 2]));
           markCompleted('page-19');
-          const endT = window.setTimeout(() => setStage('complete'), 1100);
-          timersRef.current.push(endT);
         }
-      }, (idx + 1) * 1650);
+      }, (idx + 1) * 1450);
 
       timersRef.current.push(t);
     });
+  };
+
+  const handleReset = () => {
+    setShowClue(false);
+    setShowAnswer(false);
+    if (slide === 1) {
+      setCompletedSlides([]);
+      startRound(7, 'sezy');
+      setPileSize(7);
+      setFirstPlayer('sezy');
+    } else if (slide === 2) {
+      startRound(pileSize, firstPlayer);
+    } else {
+      setSlide(2);
+      startRound(pileSize, firstPlayer);
+    }
   };
 
   const dynamicClue = (() => {
@@ -274,7 +250,9 @@ export const Page19: React.FC = () => {
   })();
 
   const mascotMood: MascotMood =
-    winner === 'you' || winner === 'mira'
+    slide === 3
+      ? 'dance'
+      : winner === 'you' || winner === 'mira'
       ? 'dance'
       : winner === 'sezy'
       ? 'happy'
@@ -284,20 +262,16 @@ export const Page19: React.FC = () => {
 
   const renderPile = (key: PileKey, count: number) => {
     const canInteract = isYourTurn && !isAutoMode && winner === null && count > 0;
-    // Render array from bottom (0) to top (count - 1)
     const stones = Array.from({ length: count }, (_, idx) => idx);
 
     return (
       <div className="flex flex-col items-center justify-end h-full">
-        {/* Stacked Pebbles Area */}
-        <div className="flex-1 w-full flex flex-col-reverse items-center justify-start pb-3 relative">
+        <div className="flex-1 w-full flex flex-col-reverse items-center justify-start pb-2 relative">
           <AnimatePresence initial={false}>
             {stones.map((idxFromBottom) => {
-              const pickCount = count - idxFromBottom; // tapping stone i picks i..top
+              const pickCount = count - idxFromBottom;
               const isHighlighted =
-                canInteract &&
-                hoverPick?.pile === key &&
-                pickCount <= hoverPick.count;
+                canInteract && hoverPick?.pile === key && pickCount <= hoverPick.count;
               const widthPx = getStoneWidth(idxFromBottom, Math.max(pileSize, count));
 
               return (
@@ -305,10 +279,10 @@ export const Page19: React.FC = () => {
                   key={`${key}-stone-${idxFromBottom}`}
                   type="button"
                   layout
-                  initial={{ opacity: 0, y: -14, scale: 0.9 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -24, scale: 0.75 }}
-                  transition={{ duration: 0.22 }}
+                  initial={{ opacity: 0, y: -12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -20 }}
+                  transition={{ duration: 0.2 }}
                   disabled={!canInteract}
                   onMouseEnter={() => {
                     if (canInteract) setHoverPick({ pile: key, count: pickCount });
@@ -318,22 +292,19 @@ export const Page19: React.FC = () => {
                   }}
                   onClick={() => handlePlayerPick(key, pickCount)}
                   style={{ width: widthPx }}
-                  className={`h-8 -mt-1.5 rounded-full border-2 transition-all relative flex items-center justify-center ${
+                  className={`h-7 -mt-1 rounded-full border-2 transition-colors relative flex items-center justify-center ${
                     isHighlighted
-                      ? 'bg-amber-200 border-amber-500 -translate-y-1 shadow-sm cursor-pointer z-10'
+                      ? 'bg-amber-200 border-amber-500 -translate-y-0.5 cursor-pointer z-10'
                       : canInteract
-                      ? 'bg-gradient-to-b from-stone-300 via-stone-400 to-stone-500 border-stone-700 hover:border-amber-500 cursor-pointer shadow-xs'
-                      : 'bg-gradient-to-b from-stone-300 via-stone-400 to-stone-500 border-stone-700 cursor-default shadow-xs'
+                      ? 'bg-gradient-to-b from-stone-300 via-stone-400 to-stone-500 border-stone-700 hover:border-amber-500 cursor-pointer'
+                      : 'bg-gradient-to-b from-stone-300 via-stone-400 to-stone-500 border-stone-700 cursor-default'
                   }`}
                 >
-                  {/* Subtle stone highlight sheen */}
-                  <div className="w-[62%] h-1.5 rounded-full bg-white/35 -mt-2 pointer-events-none" />
-
-                  {/* Live Hover Count Badge on the hovered stone */}
+                  <div className="w-[62%] h-1.5 rounded-full bg-white/35 -mt-1.5 pointer-events-none" />
                   {canInteract &&
                     hoverPick?.pile === key &&
                     hoverPick.count === pickCount && (
-                      <span className="absolute -right-16 px-2 py-0.5 rounded-full bg-blue-600 text-white text-[11px] font-bold shadow-xs whitespace-nowrap pointer-events-none">
+                      <span className="absolute -right-[72px] px-2.5 py-0.5 rounded-full bg-blue-600 text-white text-xs font-bold whitespace-nowrap pointer-events-none">
                         Pick {pickCount}
                       </span>
                     )}
@@ -343,16 +314,13 @@ export const Page19: React.FC = () => {
           </AnimatePresence>
 
           {count === 0 && (
-            <div className="text-xs font-semibold text-slate-400 pb-6">Empty Pile</div>
+            <div className="text-sm font-semibold text-slate-400 pb-6">Empty Pile</div>
           )}
         </div>
 
-        {/* Pile Pedestal Label */}
-        <div className="w-44 py-2 px-4 rounded-2xl bg-white border border-slate-200 shadow-xs text-center shrink-0">
-          <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
-            Pile {key}
-          </div>
-          <div className="text-lg font-extrabold text-slate-900 tabular-nums">
+        <div className="w-40 py-2 px-4 rounded-xl bg-slate-50 border border-slate-200 text-center shrink-0">
+          <div className="text-sm font-semibold text-slate-600">Pile {key}</div>
+          <div className="text-lg font-bold text-slate-900 tabular-nums">
             {count} pebble{count === 1 ? '' : 's'}
           </div>
         </div>
@@ -360,439 +328,207 @@ export const Page19: React.FC = () => {
     );
   };
 
-  const handleRootTap = useDoubleTapHandler(
-    () => {
-      if (stage === 'intro') {
-        setStage('play');
-      } else if (stage === 'complete') {
-        nextTopic();
-      }
-    },
-    () => {
-      if (stage === 'complete') {
-        setStage('play');
-      } else if (stage === 'play') {
-        clearTimers();
-        setStage('intro');
-      } else if (stage === 'intro') {
-        prevTopic();
-      }
-    }
-  );
+  let statusText = 'Tap Start Game to play Pile of Pebbles against Sezy and discover the winning trick.';
+  let statusTone: 'neutral' | 'success' | 'error' = 'neutral';
+  let actionLabel = 'Start Game';
+  let onAction = () => {
+    setCompletedSlides((prev) => (prev.includes(1) ? prev : [...prev, 1]));
+    setSlide(2);
+    startRound(pileSize, firstPlayer);
+  };
+  let onPrevious: (() => void) | undefined = undefined;
+
+  if (slide === 2) {
+    onPrevious = () => setSlide(1);
+    statusText = statusMsg;
+    statusTone = winner === 'you' || winner === 'mira' ? 'success' : 'neutral';
+    actionLabel = 'See Winning Trick';
+    onAction = () => {
+      setCompletedSlides((prev) => (prev.includes(2) ? prev : [...prev, 2]));
+      setSlide(3);
+      setShowClue(false);
+      setShowAnswer(false);
+    };
+  } else if (slide === 3) {
+    onPrevious = () => setSlide(2);
+    statusTone = 'success';
+    statusText = 'Mirror strategy unlocked: always play second and match every move on the opposite pile!';
+    actionLabel = 'Next Page';
+    onAction = () => {
+      markCompleted('page-19');
+      nextTopic();
+    };
+  }
 
   return (
-    <div
-      ref={viewportRef}
-      onClick={handleRootTap}
-      className={`w-full h-full flex flex-col items-center justify-center relative select-none overflow-hidden px-4 ${
-        stage === 'intro' ? 'cursor-pointer' : ''
-      }`}
-    >
-      <AnimatePresence mode="wait">
-        {/* STAGE 1: INTRO */}
-        {stage === 'intro' && (
-          <motion.div
-            key="p19-intro"
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.28 }}
-            className="w-full max-w-2xl mx-auto flex flex-col items-center justify-center text-center px-4"
-          >
-            <div className="mb-4">
-              <Mascot3D mood="wave" width={144} height={152} />
-            </div>
+    <LessonStage>
+      <LessonTopBar
+        topicId="page-19"
+        subtitle={
+          slide === 1
+            ? 'Introduction'
+            : slide === 2
+            ? `Pebbles: ${pileSize} each · ${firstPlayer === 'sezy' ? 'Sezy 1st' : 'You 1st'}`
+            : 'Winning Strategy'
+        }
+        totalSlides={3}
+        currentSlide={slide}
+        completedSlides={completedSlides}
+        onSelectSlide={(s) => {
+          setSlide(s);
+          setShowClue(false);
+          setShowAnswer(false);
+        }}
+        clueText={slide === 2 ? dynamicClue : 'Let the other player go first when both piles start equal.'}
+        answerText="Always play second! Whatever number of pebbles the first player takes from one pile, take the exact same number from the other pile so you always take the very last pebble."
+        showClue={showClue}
+        showAnswer={effectiveShowAnswer}
+        onToggleClue={() => setShowClue((p) => !p)}
+        onToggleAnswer={() => setShowAnswer((p) => !p)}
+        onReset={handleReset}
+      />
 
-            <h1 className="text-3xl sm:text-5xl font-bold text-slate-900 tracking-tight leading-tight mb-3 text-balance">
-              Let&apos;s Play <span className="text-blue-600">Pile of Pebbles</span>!
-            </h1>
+      {slide === 1 && (
+        <OpenIntroCanvas
+          badgeText="Pastime Mathematics · Q2 · Book p. 12"
+          title="Pile of Pebbles"
+          description="Two equal piles of 7 pebbles! Take as many pebbles as you wish from ONE pile on your turn. Whoever picks the very last pebble wins — can you find the winning secret?"
+          mascotMood="wave"
+        />
+      )}
 
-            <p className="text-base sm:text-lg text-slate-600 max-w-xl mb-7">
-              Two equal piles of pebbles. Pick as many as you want from ONE pile — whoever picks
-              the last pebble wins!
-            </p>
+      {slide === 2 && (
+        <>
+          <div className="flex items-center justify-between gap-3 shrink-0">
+            <QuestionHeader>
+              2. Pick any number of pebbles from ONE pile. Whoever takes the last pebble wins!
+            </QuestionHeader>
 
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setStage('play');
-              }}
-              className="inline-flex items-center gap-2 px-7 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-base transition-colors cursor-pointer shadow-sm"
-            >
-              <Play size={17} />
-              <span>Let&apos;s Play</span>
-            </button>
-          </motion.div>
-        )}
-
-        {/* STAGE 2: PLAY ARENA */}
-        {stage === 'play' && (
-          <motion.div
-            key="p19-play"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.24 }}
-            className="relative z-10 overflow-visible shrink-0"
-            style={{
-              width: BOARD_WIDTH * boardScale,
-              height: BOARD_HEIGHT * boardScale,
-            }}
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              style={{
-                width: BOARD_WIDTH,
-                height: BOARD_HEIGHT,
-                transform: `scale(${boardScale})`,
-                transformOrigin: 'top left',
-              }}
-              className="absolute top-0 left-0 flex flex-col justify-between px-4 py-3 cursor-default"
-            >
-              {/* TOP CONTROLS HUD */}
-              <div className="flex items-center justify-between gap-4 shrink-0 z-30">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <div className="flex items-center gap-1.5">
-                    <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 border border-blue-200 text-blue-700">
-                      Pile of Pebbles
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowInfo(true);
-                        setShowClue(false);
-                        setShowAnswer(false);
-                      }}
-                      title="How to Play"
-                      aria-label="How to Play"
-                      className="w-7 h-7 rounded-full bg-white hover:bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center transition-colors cursor-pointer shadow-2xs"
-                    >
-                      <Info size={14} />
-                    </button>
-                  </div>
-
-                  {/* Pile Size Selector (1, 2, 3, 7 per NCERT hint) */}
-                  <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-1">
-                    <span className="text-[11px] font-semibold text-slate-400 px-1.5">
-                      Pebbles:
-                    </span>
-                    {PILE_SIZE_OPTIONS.map((sz) => (
-                      <button
-                        key={sz}
-                        type="button"
-                        onClick={() => {
-                          setPileSize(sz);
-                          startRound(sz, firstPlayer);
-                        }}
-                        className={`px-2.5 py-0.5 rounded-lg text-xs font-bold tabular-nums transition-colors cursor-pointer ${
-                          pileSize === sz
-                            ? 'bg-blue-600 text-white'
-                            : 'text-slate-600 hover:bg-slate-100'
-                        }`}
-                      >
-                        {sz}
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Who Goes First Toggle */}
-                  <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFirstPlayer('you');
-                        startRound(pileSize, 'you');
-                      }}
-                      className={`px-2.5 py-0.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                        firstPlayer === 'you'
-                          ? 'bg-slate-900 text-white'
-                          : 'text-slate-600 hover:bg-slate-100'
-                      }`}
-                    >
-                      You 1st
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFirstPlayer('sezy');
-                        startRound(pileSize, 'sezy');
-                      }}
-                      className={`px-2.5 py-0.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                        firstPlayer === 'sezy'
-                          ? 'bg-slate-900 text-white'
-                          : 'text-slate-600 hover:bg-slate-100'
-                      }`}
-                    >
-                      Sezy 1st
-                    </button>
-                  </div>
-                </div>
-
-                {/* Right Controls: Clue + Auto + Answer + Reset */}
-                <div className="flex items-center gap-2 relative shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-full px-2.5 py-1">
+                <span className="text-sm font-semibold text-slate-600 px-1">Pebbles:</span>
+                {PILE_SIZE_OPTIONS.map((sz) => (
                   <button
+                    key={sz}
                     type="button"
                     onClick={() => {
-                      setShowClue((v) => !v);
-                      setShowAnswer(false);
+                      setPileSize(sz);
+                      startRound(sz, firstPlayer);
                     }}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
-                      showClue
-                        ? 'bg-amber-100 border-amber-300 text-amber-900'
-                        : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
+                    className={`px-2.5 py-0.5 rounded-full text-sm font-bold tabular-nums transition-colors cursor-pointer ${
+                      pileSize === sz ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'
                     }`}
                   >
-                    <Lightbulb size={13} className="text-amber-500" />
-                    <span>Clue</span>
+                    {sz}
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={handleToggleAuto}
-                    title={isAutoMode ? 'Stop Auto Demo' : 'Watch Winning Strategy Auto Demo'}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
-                      isAutoMode
-                        ? 'bg-blue-600 border-blue-700 text-white'
-                        : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
-                    }`}
-                  >
-                    <Play size={12} className={isAutoMode ? 'fill-white' : 'text-blue-600'} />
-                    <span>{isAutoMode ? 'Stop' : 'Auto'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowAnswer((v) => !v);
-                      setShowClue(false);
-                    }}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
-                      showAnswer
-                        ? 'bg-emerald-100 border-emerald-300 text-emerald-900'
-                        : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
-                    }`}
-                  >
-                    <Eye size={13} className="text-emerald-600" />
-                    <span>Answer</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => startRound(pileSize, firstPlayer)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
-                  >
-                    <RotateCcw size={13} />
-                    <span>Reset</span>
-                  </button>
-
-                  <AnimatePresence>
-                    {showClue && (
-                      <motion.div
-                        key="p19-clue"
-                        initial={{ opacity: 0, y: -4 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -4 }}
-                        className="absolute top-10 right-0 z-40 w-[370px] p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 text-xs font-medium shadow-lg text-left"
-                      >
-                        <strong className="block font-bold mb-1">Strategy Hint:</strong>
-                        {dynamicClue}
-                      </motion.div>
-                    )}
-
-                    {showAnswer && (
-                      <motion.div
-                        key="p19-ans"
-                        initial={{ opacity: 0, y: -4 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -4 }}
-                        className="absolute top-10 right-0 z-40 w-[390px] p-3.5 rounded-2xl bg-white border border-emerald-200 text-slate-800 text-xs font-medium shadow-lg text-left"
-                      >
-                        <strong className="block font-bold text-emerald-800 mb-1">
-                          Winning Mirror Strategy:
-                        </strong>
-                        Always play <strong>second</strong> (let the other player go first)! Whatever
-                        number of pebbles they pick from one pile, pick the{' '}
-                        <strong>exact same number</strong> from the <strong>other pile</strong>.
-                        Both piles stay equal, so you will always take the last pebble!
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
+                ))}
               </div>
 
-              {/* MAIN PEBBLE ARENA */}
-              <div className="flex-1 rounded-3xl bg-white/85 border border-slate-200 shadow-xs px-8 py-5 grid grid-cols-[1fr_260px_1fr] gap-6 items-center my-2">
-                {renderPile('A', piles.A)}
-
-                {/* CENTER: SEZY COACH + TURN STATUS */}
-                <div className="flex flex-col items-center justify-center text-center">
-                  <Mascot3D mood={mascotMood} width={118} height={126} />
-
-                  <div
-                    className={`mt-3 px-4 py-2.5 rounded-2xl border text-xs sm:text-sm font-semibold leading-snug ${
-                      winner === 'you' || winner === 'mira'
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                        : winner === 'sezy'
-                        ? 'bg-amber-50 border-amber-200 text-amber-900'
-                        : 'bg-slate-50 border-slate-200 text-slate-700'
-                    }`}
-                  >
-                    {statusMsg}
-                  </div>
-                </div>
-
-                {renderPile('B', piles.B)}
-              </div>
-
-              {/* BOTTOM RULE REMINDER */}
-              <div className="text-center text-xs font-medium text-slate-500 shrink-0">
-                Rule: Pick any number of stones from <strong>one</strong> pile at a time. The
-                player who picks the <strong>last pebble</strong> wins!
-              </div>
-            </div>
-          </motion.div>
-        )}
-
-        {/* STAGE 3: GAME OVER + STRATEGY RECAP */}
-        {stage === 'complete' && (
-          <motion.div
-            key="p19-complete"
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.28 }}
-            className="w-full max-w-xl mx-auto flex flex-col items-center justify-center text-center px-4"
-          >
-            <div className="mb-3">
-              <Mascot3D
-                mood={winner === 'you' || winner === 'mira' ? 'dance' : 'happy'}
-                width={140}
-                height={148}
-              />
-            </div>
-
-            <h1 className="text-3xl sm:text-5xl font-bold text-slate-900 tracking-tight leading-tight mb-3">
-              {winner === 'you' ? (
-                <>
-                  You <span className="text-emerald-600">Won</span>!
-                </>
-              ) : winner === 'mira' ? (
-                <>
-                  Mira <span className="text-emerald-600">Won</span> with Mirror Strategy!
-                </>
-              ) : (
-                <>
-                  Sezy <span className="text-amber-600">Won</span> This Round!
-                </>
-              )}
-            </h1>
-
-            <p className="text-sm sm:text-base text-slate-600 mb-6 max-w-md">
-              {winner === 'sezy'
-                ? 'Sezy copied your moves on the opposite pile! Try clicking "Sezy 1st" and copying Sezy instead — you will win every time!'
-                : 'Secret unlocked: When both piles are equal, play second and copy every move on the opposite pile to always take the last pebble!'}
-            </p>
-
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              {winner === 'sezy' && (
+              <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-full p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFirstPlayer('you');
+                    startRound(pileSize, 'you');
+                  }}
+                  className={`px-3 py-0.5 rounded-full text-sm font-semibold transition-colors cursor-pointer ${
+                    firstPlayer === 'you' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  You 1st
+                </button>
                 <button
                   type="button"
                   onClick={() => {
                     setFirstPlayer('sezy');
                     startRound(pileSize, 'sezy');
-                    setStage('play');
                   }}
-                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition-colors cursor-pointer"
+                  className={`px-3 py-0.5 rounded-full text-sm font-semibold transition-colors cursor-pointer ${
+                    firstPlayer === 'sezy' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+                  }`}
                 >
-                  <Play size={15} />
-                  <span>Try Going 2nd (Sezy 1st)</span>
+                  Sezy 1st
                 </button>
-              )}
+              </div>
 
               <button
                 type="button"
-                onClick={() => {
-                  startRound(pileSize, firstPlayer);
-                  setStage('play');
-                }}
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 hover:border-slate-300 font-semibold text-sm transition-colors cursor-pointer shadow-xs"
+                onClick={handleToggleAuto}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-sm font-semibold transition-colors cursor-pointer ${
+                  isAutoMode
+                    ? 'bg-blue-600 border-blue-700 text-white'
+                    : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
+                }`}
               >
-                <RotateCcw size={15} />
-                <span>Play Again</span>
+                <Play size={14} />
+                <span>{isAutoMode ? 'Stop' : 'Auto Demo'}</span>
               </button>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
 
-      {/* HOW TO PLAY POPUP MODAL (ROOT-LEVEL SO FULL VIEWPORT BACKDROP WORKS AT ANY SCALE) */}
-      <AnimatePresence>
-        {showInfo && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setShowInfo(false)}
-            className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4"
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.94, y: 8 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.94, y: 8 }}
-              transition={{ duration: 0.2 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-3xl bg-white border border-slate-200 shadow-2xl p-6 text-left"
-            >
-              <div className="flex items-center justify-between gap-3 mb-4">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center">
-                    <Info size={16} />
-                  </div>
-                  <h2 className="text-lg font-bold text-slate-900">
-                    How to Play Pile of Pebbles
-                  </h2>
-                </div>
+          <div className="flex-1 min-h-0 rounded-2xl bg-white border border-slate-200 px-8 py-4 grid grid-cols-[1fr_250px_1fr] gap-6 items-center">
+            {renderPile('A', piles.A)}
+
+            <div className="flex flex-col items-center justify-center text-center">
+              <Mascot3D mood={mascotMood} width={120} height={128} />
+              <div
+                className={`mt-3 px-4 py-2.5 rounded-xl border text-base font-semibold leading-snug ${
+                  winner === 'you' || winner === 'mira'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : winner === 'sezy'
+                    ? 'bg-amber-50 border-amber-200 text-amber-900'
+                    : 'bg-slate-50 border-slate-200 text-slate-700'
+                }`}
+              >
+                {statusMsg}
+              </div>
+              {winner && (
                 <button
                   type="button"
-                  onClick={() => setShowInfo(false)}
-                  className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                  onClick={() => startRound(pileSize, firstPlayer)}
+                  className="mt-3 px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer"
                 >
-                  <X size={18} />
+                  Play Round Again
                 </button>
+              )}
+            </div>
+
+            {renderPile('B', piles.B)}
+          </div>
+        </>
+      )}
+
+      {slide === 3 && (
+        <>
+          <QuestionHeader>
+            The Mirror Strategy: Why Playing Second Always Wins!
+          </QuestionHeader>
+
+          <div className="flex-1 min-h-0 flex items-center justify-center">
+            <div className="w-full max-w-3xl bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+              <div className="p-4 rounded-xl bg-blue-50/70 border border-blue-200 text-slate-800 text-base">
+                <strong className="text-blue-800">1. Equal Start:</strong> Both Pile A and Pile B start with the exact same number of pebbles (like 7 and 7).
               </div>
-
-              <div className="space-y-3 text-sm text-slate-700 mb-5">
-                <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
-                  <strong className="text-slate-900 block mb-0.5">1. Two Equal Piles</strong>
-                  Both <strong>Pile A</strong> and <strong>Pile B</strong> start with the same
-                  number of pebbles (7 each, or try 1, 2, or 3).
-                </div>
-
-                <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
-                  <strong className="text-slate-900 block mb-0.5">2. Pick Stones on Your Turn</strong>
-                  Hover or tap any stone in <strong>ONE</strong> pile — that stone and all stones
-                  stacked above it will be picked!
-                </div>
-
-                <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200/80 text-emerald-950">
-                  <strong className="block mb-0.5">3. Pick the Last Pebble to Win!</strong>
-                  Whoever takes the very last stone wins the round. Try switching{' '}
-                  <strong>Sezy 1st</strong> and watching the <strong>Auto</strong> demo!
-                </div>
+              <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 text-slate-800 text-base">
+                <strong className="text-amber-800">2. Copy Every Move:</strong> If you play <strong>second</strong>, copy the first player&apos;s exact move on the <strong>other pile</strong>.
               </div>
+              <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-950 text-base">
+                <strong>3. Guaranteed Win:</strong> Every time they take from one pile, you match it on the other — so you will always take the very last pebble!
+              </div>
+            </div>
+          </div>
+        </>
+      )}
 
-              <button
-                type="button"
-                onClick={() => setShowInfo(false)}
-                className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition-colors cursor-pointer"
-              >
-                Got it, Let&apos;s Play!
-              </button>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+      <BottomActionDock
+        statusText={statusText}
+        statusTone={statusTone}
+        mascotMood={mascotMood}
+        showMascot={slide === 3}
+        actionLabel={actionLabel}
+        onAction={onAction}
+        onPrevious={onPrevious}
+      />
+    </LessonStage>
   );
 };

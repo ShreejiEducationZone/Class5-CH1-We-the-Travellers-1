@@ -1,318 +1,338 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { useMascot } from '../../context/MascotContext';
-import { useAppContext } from '../../context/AppContext';
-import { useDoubleTapHandler } from '../../hooks/useTapNavigation';
-import { Mascot3D } from '../mascot/Mascot3D';
 import { Bus, Car, Train, Plane } from 'lucide-react';
+import { useAppContext } from '../../context/AppContext';
+import { useMascot } from '../../context/MascotContext';
+import { MascotMood } from '../mascot/mascotTypes';
+import {
+  LessonStage,
+  LessonTopBar,
+  QuestionHeader,
+  OpenIntroCanvas,
+  StepDots,
+  BottomActionDock,
+} from '../ui/LessonLayout';
+
+const VEHICLES = [
+  { id: 'bus', name: 'Bus', icon: <Bus size={34} className="text-blue-600" /> },
+  { id: 'car', name: 'Car', icon: <Car size={34} className="text-emerald-600" /> },
+  { id: 'train', name: 'Train', icon: <Train size={34} className="text-amber-600" /> },
+  { id: 'plane', name: 'Plane', icon: <Plane size={34} className="text-violet-600" /> },
+];
+
+const STORY_SCENES = [
+  {
+    image: `${import.meta.env.BASE_URL}images/image 1.jpg`,
+    alt: 'Ancient travel on foot and animals',
+    text: 'Thousands of years ago, people travelled long distances on foot or used animals to travel from one place to another.',
+  },
+  {
+    image: `${import.meta.env.BASE_URL}images/invented.png`,
+    alt: 'Evolution of vehicles over time',
+    text: 'As time passed, new vehicles were invented — from carts and bicycles to cars and trains.',
+  },
+  {
+    image: `${import.meta.env.BASE_URL}images/image 3.jpg`,
+    alt: 'Vehicles on roads today',
+    text: 'Do you know how many vehicles are currently in your state? Can you count them all? First, let us learn how to read and write large numbers!',
+  },
+];
 
 export const Page1: React.FC = () => {
-  const { setMascotVisible, stopTimer, setMascot } = useMascot();
-  const { nextTopic } = useAppContext();
+  const { nextTopic, markCompleted, revealAnswers } = useAppContext();
+  const { setMascotVisible, stopTimer } = useMascot();
 
-  const [isMobile, setIsMobile] = useState(
-    () => typeof window !== 'undefined' && window.innerWidth < 768
-  );
-  const [heroReact, setHeroReact] = useState(false);
-  const [step, setStep] = useState<'welcome' | 'q1' | 'q2' | 'story' | 'story2' | 'story3' | 'bridge'>('welcome');
-  const [displayedText, setDisplayedText] = useState('');
-  const heroReactRef = useRef<number | null>(null);
+  const [slide, setSlide] = useState(1);
+  const [completedSlides, setCompletedSlides] = useState<number[]>([]);
+  const [showClue, setShowClue] = useState(false);
+  const [showAnswer, setShowAnswer] = useState(false);
 
-  const storySlides: Record<'story' | 'story2' | 'story3', { image: string; alt: string; text: string }> = {
-    story: {
-      image: `${import.meta.env.BASE_URL}images/image 1.jpg`,
-      alt: 'Ancient travel on foot and animals',
-      text: 'Thousands of years ago, people travelled long distances on foot or used animals to travel from one place to another.',
-    },
-    story2: {
-      image: `${import.meta.env.BASE_URL}images/invented.png`,
-      alt: 'Evolution of vehicles over time',
-      text: 'As time passed, new vehicles were invented — from carts and bicycles to cars and trains.',
-    },
-    story3: {
-      image: `${import.meta.env.BASE_URL}images/image 3.jpg`,
-      alt: 'Vehicles on roads today',
-      text: 'Do you know how many vehicles are currently in your state? Can you count them all?',
-    },
-  };
+  // Slide 2 state (2 steps: long trip? -> how did you travel?)
+  const [quizStep, setQuizStep] = useState(0);
+  const [tripAnswer, setTripAnswer] = useState<'Yes' | 'No' | null>(null);
+  const [selectedVehicle, setSelectedVehicle] = useState<string | null>(null);
 
-  useEffect(() => {
-    const checkSize = () => setIsMobile(window.innerWidth < 768);
-    checkSize();
-    window.addEventListener('resize', checkSize);
-    return () => window.removeEventListener('resize', checkSize);
-  }, []);
+  // Slide 3 state (3 story scenes)
+  const [storyStep, setStoryStep] = useState(0);
 
   useEffect(() => {
     setMascotVisible(false);
     stopTimer();
-    return () => {
-      if (heroReactRef.current) window.clearTimeout(heroReactRef.current);
-      stopTimer();
-      setMascotVisible(true);
-    };
+    return () => stopTimer();
   }, [setMascotVisible, stopTimer]);
 
-  // Typing animation effect when step is a story slide
-  useEffect(() => {
-    if (step === 'story' || step === 'story2' || step === 'story3') {
-      const targetText = storySlides[step].text;
-      setDisplayedText('');
-      let index = 0;
-      const timer = window.setInterval(() => {
-        if (index < targetText.length) {
-          setDisplayedText(targetText.slice(0, index + 1));
-          index++;
-        } else {
-          window.clearInterval(timer);
-        }
-      }, 35);
-      return () => window.clearInterval(timer);
-    }
-  }, [step]);
-
-  const triggerHeroTap = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (heroReactRef.current) window.clearTimeout(heroReactRef.current);
-    setHeroReact(true);
-    heroReactRef.current = window.setTimeout(() => {
-      setHeroReact(false);
-    }, 1700);
-
-    setStep('q1');
-    setMascot('happy', "When was the last time you went on a long trip?");
+  const markSlideDone = (s: number) => {
+    setCompletedSlides((prev) => (prev.includes(s) ? prev : [...prev, s]));
   };
 
-  const handleAnswerQ1 = () => {
-    setStep('q2');
-    setMascot('curious', "How did you travel?");
+  const handleSelectSlide = (s: number) => {
+    setSlide(s);
+    setShowClue(false);
+    setShowAnswer(false);
   };
 
-  const handleSelectVehicle = () => {
-    setStep('story');
-    setMascot('wave', "Let's look back at how humans travelled thousands of years ago!");
-  };
-
-  const vehicles = [
-    { id: 'bus', name: 'Bus', icon: <Bus size={36} className="text-blue-600" /> },
-    { id: 'car', name: 'Car', icon: <Car size={36} className="text-emerald-600" /> },
-    { id: 'train', name: 'Train', icon: <Train size={36} className="text-amber-600" /> },
-    { id: 'plane', name: 'Plane', icon: <Plane size={36} className="text-violet-600" /> },
-  ];
-
-  const isStoryStep = step === 'story' || step === 'story2' || step === 'story3';
-
-  const handleForwardTap = () => {
-    if (step === 'welcome') {
-      setStep('q1');
-    } else if (step === 'story') {
-      setStep('story2');
-      setMascot('happy', 'As time passed, new vehicles were invented!');
-    } else if (step === 'story2') {
-      setStep('story3');
-      setMascot('thinking', 'Do you know how many vehicles are currently in your state? Can you count them all?');
-    } else if (step === 'story3') {
-      setStep('bridge');
-      setMascot('happy', "Yes, we can! Let's learn how to read and write large numbers.");
-    } else if (step === 'bridge') {
-      nextTopic();
+  const handleReset = () => {
+    setShowClue(false);
+    setShowAnswer(false);
+    if (slide === 1) {
+      setQuizStep(0);
+      setTripAnswer(null);
+      setSelectedVehicle(null);
+      setStoryStep(0);
+      setCompletedSlides([]);
+    } else if (slide === 2) {
+      setQuizStep(0);
+      setTripAnswer(null);
+      setSelectedVehicle(null);
+    } else if (slide === 3) {
+      setStoryStep(0);
     }
   };
 
-  const handleBackTap = () => {
-    if (step === 'bridge') {
-      setStep('story3');
-      setMascot('thinking', 'Do you know how many vehicles are currently in your state? Can you count them all?');
-    } else if (step === 'story3') {
-      setStep('story2');
-      setMascot('happy', 'As time passed, new vehicles were invented!');
-    } else if (step === 'story2') {
-      setStep('story');
-    } else if (step === 'story') {
-      setStep('q2');
-    } else if (step === 'q2') {
-      setStep('q1');
-    } else if (step === 'q1') {
-      setStep('welcome');
-    }
-  };
+  const effectiveShowAnswer = showAnswer || revealAnswers;
 
-  const handleRootTap = useDoubleTapHandler(handleForwardTap, handleBackTap);
+  // Determine bottom dock props
+  let statusText = 'Tap Start Activity to begin your journey.';
+  let statusTone: 'neutral' | 'success' | 'error' = 'neutral';
+  let mascotMood: MascotMood = 'wave';
+  let actionLabel = 'Start Activity';
+  let onAction = () => handleSelectSlide(2);
+  let onPrevious: (() => void) | undefined = undefined;
+
+  if (slide === 2) {
+    onPrevious = () => {
+      if (quizStep > 0) {
+        setQuizStep(0);
+      } else {
+        handleSelectSlide(1);
+      }
+    };
+    if (quizStep === 0) {
+      mascotMood = tripAnswer ? 'happy' : 'curious';
+      statusTone = tripAnswer ? 'success' : 'neutral';
+      statusText = tripAnswer
+        ? `You answered "${tripAnswer}" — tap Next Step to choose a vehicle.`
+        : 'Answer whether you went on a long trip.';
+      actionLabel = 'Next Step';
+      onAction = () => {
+        setQuizStep(1);
+      };
+    } else {
+      mascotMood = selectedVehicle ? 'happy' : 'curious';
+      statusTone = selectedVehicle ? 'success' : 'neutral';
+      statusText = selectedVehicle
+        ? `Great choice: ${selectedVehicle}! Let us see how travel changed.`
+        : 'Pick a mode of transport you travelled by.';
+      actionLabel = 'Next Slide';
+      onAction = () => {
+        markSlideDone(2);
+        handleSelectSlide(3);
+      };
+    }
+  } else if (slide === 3) {
+    onPrevious = () => {
+      if (storyStep > 0) {
+        setStoryStep((p) => p - 1);
+      } else {
+        handleSelectSlide(2);
+      }
+    };
+    mascotMood = storyStep === STORY_SCENES.length - 1 ? 'happy' : 'thinking';
+    statusTone = storyStep === STORY_SCENES.length - 1 ? 'success' : 'neutral';
+    statusText = `Scene ${storyStep + 1} of ${STORY_SCENES.length} — explore how travel evolved.`;
+    if (storyStep < STORY_SCENES.length - 1) {
+      actionLabel = 'Next Step';
+      onAction = () => setStoryStep((p) => p + 1);
+    } else {
+      actionLabel = 'Next Page';
+      onAction = () => {
+        markSlideDone(3);
+        markCompleted('page-1');
+        nextTopic();
+      };
+    }
+  }
 
   return (
-    <div 
-      onClick={handleRootTap}
-      className={`absolute inset-0 overflow-hidden bg-transparent flex flex-col select-none ${
-        isStoryStep
-          ? 'p-0 cursor-pointer'
-          : 'p-6 sm:p-10 md:p-12 cursor-pointer items-center justify-center text-center'
-      }`}
-    >
-      {/* Fullscreen Background Image for Story Steps */}
-      <AnimatePresence mode="wait">
-        {isStoryStep && (
-          <motion.div
-            key={step}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.35 }}
-            className="absolute inset-0 w-full h-full z-0 overflow-hidden"
-          >
-            <img 
-              src={storySlides[step].image} 
-              alt={storySlides[step].alt} 
-              className="w-full h-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/50 to-transparent" />
-            
-            <div className="absolute bottom-10 left-6 right-6 sm:left-12 sm:right-12 z-10 text-center max-w-4xl mx-auto">
-              <p className="text-white text-lg sm:text-2xl md:text-3xl font-semibold leading-relaxed tracking-wide drop-shadow-lg font-sans">
-                {displayedText}
-                <span className="inline-block w-2.5 h-6 bg-blue-500 ml-1 animate-pulse align-middle" />
-              </p>
+    <LessonStage>
+      <LessonTopBar
+        topicId="page-1"
+        subtitle={
+          slide === 1
+            ? 'Introduction'
+            : slide === 2
+            ? 'Long Trip Warm-up'
+            : 'How People Travelled'
+        }
+        totalSlides={3}
+        currentSlide={slide}
+        completedSlides={completedSlides}
+        onSelectSlide={handleSelectSlide}
+        clueText={
+          slide === 2
+            ? 'Think about a train, bus, car, or plane ride you took with family.'
+            : 'Look closely at how travel changed from walking and animals to modern vehicles.'
+        }
+        answerText={
+          slide === 2
+            ? 'Any travel experience is valid — from walking and buses to trains and aeroplanes.'
+            : 'Thousands of vehicles run on roads today — we need large numbers to count them.'
+        }
+        showClue={showClue}
+        showAnswer={effectiveShowAnswer}
+        onToggleClue={() => setShowClue((p) => !p)}
+        onToggleAnswer={() => setShowAnswer((p) => !p)}
+        onReset={handleReset}
+      />
+
+      {slide === 1 && (
+        <OpenIntroCanvas
+          badgeText="NCERT Class 5 · Chapter 1"
+          title="We the Travellers — I"
+          description="Hello friends! When was the last time you went on a long trip, and how did you travel? Let us discover how counting vehicles leads us to large numbers."
+          mascotMood="wave"
+          visual={
+            <div className="grid grid-cols-2 gap-3 p-4 rounded-2xl bg-white/80 border border-white/90">
+              {VEHICLES.map((v) => (
+                <div
+                  key={v.id}
+                  className="w-16 h-16 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-center"
+                >
+                  {v.icon}
+                </div>
+              ))}
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          }
+        />
+      )}
 
-      <div className="w-full max-w-4xl mx-auto flex flex-col items-center justify-center relative z-10">
-        <AnimatePresence mode="wait">
-          {step === 'welcome' && (
-            <motion.div
-              key="intro"
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              transition={{ duration: 0.28 }}
-              className="flex flex-col md:flex-row items-center justify-center gap-6 md:gap-12"
-            >
-              <div className="shrink-0">
-                <Mascot3D
-                  mood={heroReact ? 'dance' : 'wave'}
-                  width={isMobile ? 200 : 280}
-                  height={isMobile ? 210 : 292}
-                  onClick={triggerHeroTap}
+      {slide === 2 && (
+        <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-7 px-4">
+          <QuestionHeader centered>
+            {quizStep === 0
+              ? 'When was the last time you went on a long trip? Have you travelled far from home?'
+              : 'How did you travel on your trip?'}
+          </QuestionHeader>
+
+          <AnimatePresence mode="wait">
+            {quizStep === 0 ? (
+              <motion.div
+                key="trip-q1"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2 }}
+                className="flex items-center justify-center gap-6"
+              >
+                {(['Yes', 'No'] as const).map((ans) => {
+                  const selected = tripAnswer === ans;
+                  return (
+                    <button
+                      key={ans}
+                      type="button"
+                      onClick={() => {
+                        setTripAnswer(ans);
+                        setQuizStep(1);
+                      }}
+                      className={`min-w-[160px] px-10 py-6 rounded-2xl font-bold text-2xl border transition-colors cursor-pointer ${
+                        selected
+                          ? 'bg-blue-50 border-blue-500 text-blue-700'
+                          : 'bg-white/90 hover:bg-slate-50 border-slate-200 text-slate-800'
+                      }`}
+                    >
+                      {ans}
+                    </button>
+                  );
+                })}
+              </motion.div>
+            ) : (
+              <motion.div
+                key="trip-q2"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2 }}
+                className="grid grid-cols-4 gap-5 max-w-3xl w-full"
+              >
+                {VEHICLES.map((v) => {
+                  const selected = selectedVehicle === v.name;
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedVehicle(v.name);
+                        markSlideDone(2);
+                      }}
+                      className={`flex flex-col items-center justify-center p-6 rounded-2xl border transition-colors cursor-pointer ${
+                        selected
+                          ? 'bg-blue-50 border-blue-500 text-blue-800'
+                          : 'bg-white/90 hover:bg-slate-50 border-slate-200 text-slate-800'
+                      }`}
+                    >
+                      <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-3 bg-slate-50 border border-slate-100">
+                        {v.icon}
+                      </div>
+                      <span className="font-semibold text-xl">{v.name}</span>
+                    </button>
+                  );
+                })}
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <StepDots
+            total={2}
+            current={quizStep}
+            completed={tripAnswer ? [0] : []}
+            onSelect={(idx) => setQuizStep(idx)}
+          />
+        </div>
+      )}
+
+      {slide === 3 && (
+        <>
+          <QuestionHeader>
+            {STORY_SCENES[storyStep].text}
+          </QuestionHeader>
+
+          <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-3 px-4">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={storyStep}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.25 }}
+                className="w-full max-w-4xl flex-1 min-h-0 rounded-2xl overflow-hidden border border-slate-200/90 bg-white relative"
+              >
+                <img
+                  src={STORY_SCENES[storyStep].image}
+                  alt={STORY_SCENES[storyStep].alt}
+                  className="w-full h-full object-cover"
                 />
-              </div>
+              </motion.div>
+            </AnimatePresence>
 
-              <div className="max-w-xl text-center md:text-left">
-                <p className="text-base sm:text-xl font-medium text-indigo-600 mb-3">
-                  Hello friends!
-                </p>
-                <h1 className="text-4xl sm:text-6xl font-bold text-gray-900 tracking-tight leading-tight">
-                  I am <span className="text-violet-600">Sezy</span>, and let&apos;s learn{' '}
-                  <span className="text-blue-600">Read and Write Numbers</span>
-                </h1>
-              </div>
-            </motion.div>
-          )}
+            <StepDots
+              total={STORY_SCENES.length}
+              current={storyStep}
+              completed={STORY_SCENES.map((_, i) => i).filter((i) => i < storyStep)}
+              onSelect={(idx) => setStoryStep(idx)}
+            />
+          </div>
+        </>
+      )}
 
-          {step === 'q1' && (
-            <motion.div
-              key="q1"
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              transition={{ duration: 0.3 }}
-              onClick={(e) => e.stopPropagation()}
-              className="flex flex-col items-center justify-center max-w-3xl mx-auto w-full px-4"
-            >
-              <h2 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-gray-950 tracking-tight mb-10 leading-tight">
-                When was the last time you went on a long <span className="text-blue-600">trip</span>
-                <motion.span
-                  animate={{ color: ['#2563eb', '#000000', '#2563eb', '#000000'] }}
-                  transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
-                >
-                  ?
-                </motion.span>
-              </h2>
-
-              <div className="flex items-center justify-center gap-6">
-                <button
-                  onClick={handleAnswerQ1}
-                  className="px-10 py-4 rounded-2xl font-bold text-lg bg-white hover:bg-gray-50 text-gray-800 border border-gray-200 shadow-md transition-all cursor-pointer"
-                >
-                  Yes
-                </button>
-
-                <button
-                  onClick={handleAnswerQ1}
-                  className="px-10 py-4 rounded-2xl font-bold text-lg bg-white hover:bg-gray-50 text-gray-800 border border-gray-200 shadow-md transition-all cursor-pointer"
-                >
-                  No
-                </button>
-              </div>
-            </motion.div>
-          )}
-
-          {step === 'q2' && (
-            <motion.div
-              key="q2"
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              transition={{ duration: 0.3 }}
-              onClick={(e) => e.stopPropagation()}
-              className="flex flex-col items-center justify-center max-w-3xl mx-auto w-full px-4"
-            >
-              <h2 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-gray-950 tracking-tight mb-8 leading-tight">
-                How did you <span className="text-blue-600">travel</span>
-                <motion.span
-                  animate={{ color: ['#2563eb', '#000000', '#2563eb', '#000000'] }}
-                  transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
-                >
-                  ?
-                </motion.span>
-              </h2>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 w-full">
-                {vehicles.map((v) => (
-                  <button
-                    key={v.id}
-                    onClick={handleSelectVehicle}
-                    className="flex flex-col items-center justify-center p-6 rounded-2xl border bg-white hover:bg-gray-50 text-gray-800 border-gray-200 transition-all cursor-pointer shadow-md"
-                  >
-                    <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-3 bg-gray-50 border border-gray-100">
-                      {v.icon}
-                    </div>
-                    <span className="font-bold text-base text-gray-900">{v.name}</span>
-                  </button>
-                ))}
-              </div>
-            </motion.div>
-          )}
-
-          {step === 'bridge' && (
-            <motion.div
-              key="bridge"
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              transition={{ duration: 0.35, ease: 'easeOut' }}
-              className="max-w-3xl mx-auto text-center px-4 cursor-pointer"
-            >
-              <motion.p
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4, delay: 0.1, ease: 'easeOut' }}
-                className="text-lg sm:text-2xl font-medium text-indigo-600 mb-4"
-              >
-                Yes, we can count them!
-              </motion.p>
-              <motion.h2
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, delay: 0.35, ease: 'easeOut' }}
-                className="text-3xl sm:text-5xl md:text-6xl font-bold text-gray-900 tracking-tight leading-tight"
-              >
-                But first, we need to learn how to{' '}
-                <span className="text-blue-600">read and write large numbers</span>.
-              </motion.h2>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-    </div>
+      <BottomActionDock
+        statusText={statusText}
+        statusTone={statusTone}
+        mascotMood={mascotMood}
+        showMascot={slide > 1}
+        actionLabel={actionLabel}
+        onAction={onAction}
+        onPrevious={onPrevious}
+      />
+    </LessonStage>
   );
 };

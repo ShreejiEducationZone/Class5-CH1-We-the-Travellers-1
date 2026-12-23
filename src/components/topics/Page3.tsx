@@ -1,81 +1,48 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import {
-  ArrowRight,
-  CheckCircle2,
-  XCircle,
-  RotateCcw,
-  Play,
-  Flag,
-  Trash2,
-  Delete,
-  Sparkles,
-} from 'lucide-react';
+import { Flag, Delete, Sparkles } from 'lucide-react';
 import { useMascot } from '../../context/MascotContext';
 import { useAppContext } from '../../context/AppContext';
-import { useDoubleTapHandler } from '../../hooks/useTapNavigation';
 import { Mascot3D } from '../mascot/Mascot3D';
 import { MascotMood } from '../mascot/mascotTypes';
+import {
+  LessonStage,
+  LessonTopBar,
+  QuestionHeader,
+  OpenIntroCanvas,
+  BottomActionDock,
+} from '../ui/LessonLayout';
 
 const EXPECTED_STEPS = [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000];
 const MISSING_VALUES = [3000, 4000, 5000, 6000, 7000, 8000];
 const INITIAL_SHUFFLED_BRICKS = [5000, 3000, 8000, 4000, 7000, 6000];
 
-// Canonical reference dimensions that scale proportionally to fit any screen without scrolling or wrapping
-const BOARD_WIDTH = 1040;
-const BOARD_HEIGHT = 590;
-
-// Exact staircase geometry inside the inner canvas
-const STEP_WIDTH = 96;
-const STEP_HEIGHT = 36;
-const STEP_START_X = 16;
-const STEP_DX = 62;
-const STEP_START_Y = 18;
-const STEP_DY = 35;
-const SEZY_W = 74;
-const SEZY_H = 78;
-
-type Page3Stage = 'intro' | 'game' | 'gift' | 'write-number';
+const STEP_WIDTH = 104;
+const STEP_HEIGHT = 38;
+const STEP_START_X = 20;
+const STEP_DX = 74;
+const STEP_START_Y = 20;
+const STEP_DY = 38;
+const SEZY_W = 72;
+const SEZY_H = 76;
 
 const formatNumber = (n: number) => n.toLocaleString('en-IN');
 
-function shuffleBricks(values: number[]): number[] {
-  const arr = [...values];
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  const isSorted = arr.every((v, idx) => v === MISSING_VALUES[idx]);
-  if (isSorted) {
-    [arr[0], arr[2]] = [arr[2], arr[0]];
-  }
-  return arr;
-}
-
 export const Page3: React.FC = () => {
   const { setMascotVisible, stopTimer } = useMascot();
-  const { revealAnswers, markCompleted, nextTopic, prevTopic } = useAppContext();
+  const { revealAnswers, markCompleted, nextTopic } = useAppContext();
 
-  const [stage, setStage] = useState<Page3Stage>('intro');
-  const viewportRef = useRef<HTMLDivElement | null>(null);
-  const [boardScale, setBoardScale] = useState<number>(1);
+  const [slide, setSlide] = useState(1);
+  const [completedSlides, setCompletedSlides] = useState<number[]>([]);
+  const [showClue, setShowClue] = useState(false);
+  const [showAnswer, setShowAnswer] = useState(false);
 
-  // Staircase game state (Slots 0..8 -> 1,000..9,000)
+  // Slide 2: Staircase game state
   const [placedSlots, setPlacedSlots] = useState<(number | null)[]>([
-    1000,
-    2000,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    9000,
+    1000, 2000, null, null, null, null, null, null, 9000,
   ]);
-  const [trayBricks, setTrayBricks] = useState<number[]>(INITIAL_SHUFFLED_BRICKS);
+  const [trayBricks] = useState<number[]>(INITIAL_SHUFFLED_BRICKS);
   const [activeSlot, setActiveSlot] = useState<number | null>(2);
-
-  // Climbing state
   const [climbState, setClimbState] = useState<'building' | 'climbing' | 'broken' | 'won'>('building');
   const [sezyStep, setSezyStep] = useState<number>(0);
   const [sezyFallen, setSezyFallen] = useState<boolean>(false);
@@ -84,14 +51,14 @@ export const Page3: React.FC = () => {
   const [brokenStepIndex, setBrokenStepIndex] = useState<number | null>(null);
   const [brokenStepValue, setBrokenStepValue] = useState<number | null>(null);
 
-  // Gift reveal state
-  const [giftOpened, setGiftOpened] = useState<boolean>(false);
+  // Slide 3: Gift reveal state
+  const [giftOpened, setGiftOpened] = useState(false);
 
-  // Write 10,000 number challenge state
-  const [enteredDigits, setEnteredDigits] = useState<string>('');
+  // Slide 4: Write 10,000 challenge state
+  const [enteredDigits, setEnteredDigits] = useState('');
   const [verifyStatus, setVerifyStatus] = useState<'idle' | 'wrong' | 'correct'>('idle');
-  const [verifyHint, setVerifyHint] = useState<string>('');
-  const [shakeInput, setShakeInput] = useState<boolean>(false);
+  const [verifyHint, setVerifyHint] = useState('');
+  const [shakeInput, setShakeInput] = useState(false);
 
   const climbTimersRef = useRef<number[]>([]);
   const shakeTimerRef = useRef<number | null>(null);
@@ -101,32 +68,6 @@ export const Page3: React.FC = () => {
     climbTimersRef.current = [];
   };
 
-  // Auto-scale the canonical side-by-side staircase board to fit any viewport cleanly with zero scroll
-  useEffect(() => {
-    const el = viewportRef.current;
-    if (!el) return;
-
-    const updateScale = () => {
-      const rect = el.getBoundingClientRect();
-      const padX = rect.width < 500 ? 12 : 28;
-      const padY = rect.height < 420 ? 12 : 24;
-      const availW = Math.max(200, rect.width - padX);
-      const availH = Math.max(160, rect.height - padY);
-      const nextScale = Math.min(availW / BOARD_WIDTH, availH / BOARD_HEIGHT, 1.15);
-      setBoardScale(nextScale);
-    };
-
-    updateScale();
-    const ro = new ResizeObserver(updateScale);
-    ro.observe(el);
-    window.addEventListener('resize', updateScale);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener('resize', updateScale);
-    };
-  }, [stage]);
-
-  // Hide floating corner mascot on Page3 because Sezy appears directly on the staircase and victory reveal
   useEffect(() => {
     setMascotVisible(false);
     stopTimer();
@@ -134,14 +75,16 @@ export const Page3: React.FC = () => {
       clearClimbTimers();
       if (shakeTimerRef.current) window.clearTimeout(shakeTimerRef.current);
       stopTimer();
-      setMascotVisible(true);
     };
   }, [setMascotVisible, stopTimer]);
 
-  // Support Teacher Mode "Reveal Answers" toggle
+  const markSlideDone = (s: number) => {
+    setCompletedSlides((prev) => (prev.includes(s) ? prev : [...prev, s]));
+  };
+
   useEffect(() => {
     if (!revealAnswers) return;
-    if (stage === 'game') {
+    if (slide === 2) {
       clearClimbTimers();
       setPlacedSlots([...EXPECTED_STEPS]);
       setActiveSlot(null);
@@ -152,18 +95,18 @@ export const Page3: React.FC = () => {
       setSezyStep(8);
       setSezyMood('dance');
       setClimbState('won');
-    } else if (stage === 'gift') {
+    } else if (slide === 3) {
       setGiftOpened(true);
-    } else if (stage === 'write-number') {
+    } else if (slide === 4) {
       setEnteredDigits('10000');
       setVerifyStatus('correct');
       setVerifyHint('');
     }
-  }, [revealAnswers, stage]);
+  }, [revealAnswers, slide]);
 
-  // Keyboard support for the 1 and 0 number writing challenge
+  // Keyboard support on slide 4
   useEffect(() => {
-    if (stage !== 'write-number' || verifyStatus === 'correct') return;
+    if (slide !== 4 || verifyStatus === 'correct') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === '1' || e.key === '0') {
         handleAppendDigit(e.key);
@@ -175,7 +118,7 @@ export const Page3: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [stage, verifyStatus, enteredDigits]);
+  }, [slide, verifyStatus, enteredDigits]);
 
   const placedMissingCount = placedSlots.slice(2, 8).filter((v) => v !== null).length;
   const isAllPlaced = placedMissingCount === 6;
@@ -203,9 +146,7 @@ export const Page3: React.FC = () => {
 
   const handlePlaceBrick = (brickValue: number) => {
     if (climbState === 'climbing' || climbState === 'won') return;
-    if (climbState === 'broken') {
-      resetClimbFeedback();
-    }
+    if (climbState === 'broken') resetClimbFeedback();
 
     const existingIndex = placedSlots.indexOf(brickValue);
     if (existingIndex >= 2 && existingIndex <= 7) {
@@ -222,18 +163,14 @@ export const Page3: React.FC = () => {
     const nextSlots = [...placedSlots];
     nextSlots[targetSlot] = brickValue;
     setPlacedSlots(nextSlots);
-
-    const upcomingEmpty = findNextEmptySlot(nextSlots, null);
-    setActiveSlot(upcomingEmpty);
+    setActiveSlot(findNextEmptySlot(nextSlots, null));
     setSezyMood('curious');
   };
 
   const handleSlotClick = (slotIndex: number) => {
     if (slotIndex < 2 || slotIndex > 7) return;
     if (climbState === 'climbing' || climbState === 'won') return;
-    if (climbState === 'broken') {
-      resetClimbFeedback();
-    }
+    if (climbState === 'broken') resetClimbFeedback();
 
     if (placedSlots[slotIndex] !== null) {
       const nextSlots = [...placedSlots];
@@ -245,42 +182,8 @@ export const Page3: React.FC = () => {
     }
   };
 
-  const handleClearSteps = () => {
-    resetClimbFeedback();
-    setPlacedSlots([1000, 2000, null, null, null, null, null, null, 9000]);
-    setActiveSlot(2);
-  };
-
-  const handlePlayAgain = () => {
-    resetClimbFeedback();
-    setPlacedSlots([1000, 2000, null, null, null, null, null, null, 9000]);
-    setTrayBricks(shuffleBricks(MISSING_VALUES));
-    setActiveSlot(2);
-    setGiftOpened(false);
-    setEnteredDigits('');
-    setVerifyStatus('idle');
-    setVerifyHint('');
-    setStage('game');
-  };
-
-  const handleFixFromBreak = () => {
-    if (brokenStepIndex === null) {
-      handleClearSteps();
-      return;
-    }
-    const nextSlots = [...placedSlots];
-    for (let i = brokenStepIndex; i <= 7; i++) {
-      nextSlots[i] = null;
-    }
-    const target = brokenStepIndex;
-    resetClimbFeedback();
-    setPlacedSlots(nextSlots);
-    setActiveSlot(target);
-  };
-
   const handleClimb = () => {
     if (!isAllPlaced || climbState === 'climbing') return;
-
     clearClimbTimers();
     setClimbState('climbing');
     setSezyFallen(false);
@@ -290,8 +193,8 @@ export const Page3: React.FC = () => {
     setSezyStep(0);
     setSezyMood('run');
 
-    let stepDelay = 360;
-    const STEP_INTERVAL = 440;
+    let stepDelay = 300;
+    const STEP_INTERVAL = 380;
 
     for (let i = 1; i <= 8; i++) {
       const currentVal = placedSlots[i];
@@ -300,7 +203,6 @@ export const Page3: React.FC = () => {
 
       const t = window.setTimeout(() => {
         setSezyStep(i);
-
         if (isWrong) {
           const breakTimer = window.setTimeout(() => {
             setBrokenStepIndex(i);
@@ -308,7 +210,7 @@ export const Page3: React.FC = () => {
             setClimbState('broken');
             setSezyMood('sad');
             setSezyFallen(true);
-          }, 220);
+          }, 200);
           climbTimersRef.current.push(breakTimer);
         } else {
           setVerifiedUpTo(i);
@@ -316,37 +218,21 @@ export const Page3: React.FC = () => {
             const winTimer = window.setTimeout(() => {
               setClimbState('won');
               setSezyMood('dance');
-            }, 260);
+              markSlideDone(2);
+            }, 240);
             climbTimersRef.current.push(winTimer);
           }
         }
       }, stepDelay);
 
       climbTimersRef.current.push(t);
-      if (isWrong) {
-        break;
-      }
+      if (isWrong) break;
       stepDelay += STEP_INTERVAL;
     }
   };
 
-  const handleGoToGift = () => {
-    setGiftOpened(false);
-    setStage('gift');
-  };
-
-  const handleOpenGift = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!giftOpened) {
-      setGiftOpened(true);
-    } else {
-      setStage('write-number');
-    }
-  };
-
   const handleAppendDigit = (digit: '1' | '0') => {
-    if (verifyStatus === 'correct') return;
-    if (enteredDigits.length >= 7) return;
+    if (verifyStatus === 'correct' || enteredDigits.length >= 7) return;
     setEnteredDigits((prev) => prev + digit);
     if (verifyStatus === 'wrong') {
       setVerifyStatus('idle');
@@ -363,19 +249,12 @@ export const Page3: React.FC = () => {
     }
   };
 
-  const handleClearDigits = () => {
-    if (verifyStatus === 'correct') return;
-    setEnteredDigits('');
-    setVerifyStatus('idle');
-    setVerifyHint('');
-  };
-
   const handleVerifyNumber = () => {
     if (enteredDigits.length === 0 || verifyStatus === 'correct') return;
-
     if (enteredDigits === '10000') {
       setVerifyStatus('correct');
       setVerifyHint('');
+      markSlideDone(4);
       markCompleted('page-3');
     } else {
       setVerifyStatus('wrong');
@@ -388,746 +267,487 @@ export const Page3: React.FC = () => {
       } else {
         setVerifyHint('Not quite right — try again using 1 and 0!');
       }
-
       setShakeInput(true);
       if (shakeTimerRef.current) window.clearTimeout(shakeTimerRef.current);
-      shakeTimerRef.current = window.setTimeout(() => {
-        setShakeInput(false);
-      }, 420);
+      shakeTimerRef.current = window.setTimeout(() => setShakeInput(false), 420);
     }
+  };
+
+  const handleReset = () => {
+    setShowClue(false);
+    setShowAnswer(false);
+    if (slide === 1) {
+      resetClimbFeedback();
+      setPlacedSlots([1000, 2000, null, null, null, null, null, null, 9000]);
+      setActiveSlot(2);
+      setGiftOpened(false);
+      setEnteredDigits('');
+      setVerifyStatus('idle');
+      setVerifyHint('');
+      setCompletedSlides([]);
+    } else if (slide === 2) {
+      resetClimbFeedback();
+      setPlacedSlots([1000, 2000, null, null, null, null, null, null, 9000]);
+      setActiveSlot(2);
+    } else if (slide === 3) {
+      setGiftOpened(false);
+    } else if (slide === 4) {
+      setEnteredDigits('');
+      setVerifyStatus('idle');
+      setVerifyHint('');
+    }
+  };
+
+  const selectSlide = (s: number) => {
+    setSlide(s);
+    setShowClue(false);
+    setShowAnswer(false);
   };
 
   const getStepX = (index: number) => STEP_START_X + index * STEP_DX;
   const getStepY = (index: number) => STEP_START_Y + index * STEP_DY;
-
   const sezyX = getStepX(sezyStep) + (STEP_WIDTH - SEZY_W) / 2;
-  const sezyY = sezyFallen
-    ? Math.max(8, getStepY(sezyStep) - 62)
-    : getStepY(sezyStep) + STEP_HEIGHT - 4;
+  const sezyY = sezyFallen ? Math.max(8, getStepY(sezyStep) - 56) : getStepY(sezyStep) + STEP_HEIGHT - 4;
+  const isNumberSolved = verifyStatus === 'correct' || (slide === 4 && revealAnswers);
+  const effectiveShowAnswer = showAnswer || revealAnswers;
 
-  const isNumberSolved = verifyStatus === 'correct' || (stage === 'write-number' && revealAnswers);
+  // Slide metadata for TopBar & BottomActionDock
+  const clueMap: Record<number, string> = {
+    2: 'Keep adding 1,000 at every step: 1,000 → 2,000 → 3,000 → ... → 9,000.',
+    3: 'When we add 1,000 to 9,000, we get Ten Thousand.',
+    4: '1,000 has 3 zeros. Ten Thousand has 4 zeros after 1.',
+  };
+  const answerMap: Record<number, string> = {
+    2: '1,000, 2,000, 3,000, 4,000, 5,000, 6,000, 7,000, 8,000, 9,000.',
+    3: '9,000 + 1,000 = Ten Thousand (10,000).',
+    4: 'Ten Thousand is written as 10,000 (1 followed by four 0s).',
+  };
 
-  const handleRootTap = useDoubleTapHandler(
-    () => {
-      if (stage === 'intro') {
-        setStage('game');
-      } else if (stage === 'gift' && giftOpened) {
-        setStage('write-number');
-      } else if (stage === 'write-number' && isNumberSolved) {
-        nextTopic();
-      }
-    },
-    () => {
-      if (stage === 'write-number') {
-        setStage('gift');
-      } else if (stage === 'gift') {
-        setStage('game');
-      } else if (stage === 'game') {
-        clearClimbTimers();
-        setStage('intro');
-      } else if (stage === 'intro') {
-        prevTopic();
-      }
+  let statusText = 'Tap Start Activity to help Sezy climb from 1,000 to 9,000.';
+  let statusTone: 'neutral' | 'success' | 'error' = 'neutral';
+  let dockMood: MascotMood = 'wave';
+  let actionLabel = 'Start Activity';
+  let onAction = () => selectSlide(2);
+  let actionDisabled = false;
+  let onPrevious: (() => void) | undefined = undefined;
+
+  if (slide === 2) {
+    onPrevious = () => selectSlide(1);
+    if (climbState === 'won') {
+      statusTone = 'success';
+      dockMood = 'dance';
+      statusText = 'You reached 9,000! Tap Next Slide to see what comes after 9,000.';
+      actionLabel = 'Next Slide';
+      onAction = () => selectSlide(3);
+    } else if (climbState === 'broken') {
+      statusTone = 'error';
+      dockMood = 'sad';
+      statusText =
+        brokenStepValue !== null
+          ? `Step broke at ${formatNumber(brokenStepValue)}! Tap the wrong brick to replace it.`
+          : 'Check the order of your bricks and try again.';
+      actionLabel = 'Climb Stairs';
+      onAction = handleClimb;
+      actionDisabled = !isAllPlaced;
+    } else if (climbState === 'climbing') {
+      statusText = 'Sezy is climbing the stairs...';
+      dockMood = 'run';
+      actionLabel = 'Climbing...';
+      onAction = () => {};
+      actionDisabled = true;
+    } else {
+      statusText = isAllPlaced
+        ? 'All 6 bricks placed! Tap Climb Stairs to test your staircase.'
+        : `Place the missing bricks on the staircase (${placedMissingCount}/6 placed).`;
+      dockMood = 'curious';
+      actionLabel = isAllPlaced ? 'Climb Stairs' : 'Next Slide';
+      onAction = isAllPlaced ? handleClimb : () => selectSlide(3);
     }
-  );
+  } else if (slide === 3) {
+    onPrevious = () => selectSlide(2);
+    if (giftOpened) {
+      statusTone = 'success';
+      dockMood = 'dance';
+      statusText = '9,000 + 1,000 = Ten Thousand!';
+      actionLabel = 'Next Slide';
+      onAction = () => {
+        markSlideDone(3);
+        selectSlide(4);
+      };
+    } else {
+      dockMood = 'curious';
+      statusText = 'Tap the gift box to reveal what comes when we add 1,000 to 9,000.';
+      actionLabel = 'Open Gift';
+      onAction = () => {
+        setGiftOpened(true);
+        markSlideDone(3);
+      };
+    }
+  } else if (slide === 4) {
+    onPrevious = () => selectSlide(3);
+    if (isNumberSolved) {
+      statusTone = 'success';
+      dockMood = 'dance';
+      statusText = 'Great! Ten Thousand is written as 10,000.';
+      actionLabel = 'Next Page';
+      onAction = () => {
+        markSlideDone(4);
+        markCompleted('page-3');
+        nextTopic();
+      };
+    } else if (verifyStatus === 'wrong') {
+      statusTone = 'error';
+      dockMood = 'sad';
+      statusText = verifyHint || 'Not quite right — try again using 1 and 0!';
+      actionLabel = 'Check Answer';
+      onAction = handleVerifyNumber;
+      actionDisabled = enteredDigits.length === 0;
+    } else {
+      dockMood = 'thinking';
+      statusText =
+        enteredDigits.length > 0
+          ? 'Tap Check Answer to verify your number.'
+          : 'Tap 1 and 0 to write Ten Thousand.';
+      actionLabel = 'Check Answer';
+      onAction = handleVerifyNumber;
+      actionDisabled = enteredDigits.length === 0;
+    }
+  }
 
   return (
-    <div
-      ref={viewportRef}
-      onClick={handleRootTap}
-      className={`absolute inset-0 overflow-hidden bg-transparent flex items-center justify-center select-none ${
-        stage === 'intro' || (stage === 'gift' && giftOpened) ? 'cursor-pointer px-6' : 'px-4'
-      }`}
-    >
-      <AnimatePresence mode="wait">
-        {/* STAGE 1: INTRO QUESTION */}
-        {stage === 'intro' && (
-          <motion.div
-            key="intro"
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96 }}
-            transition={{ duration: 0.28, ease: 'easeOut' }}
-            className="w-full max-w-3xl mx-auto flex flex-col items-center justify-center text-center px-4"
-          >
-            <p className="text-base sm:text-xl font-medium text-indigo-600 mb-3">
-              Ready for a bigger challenge?
-            </p>
-            <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold text-gray-900 tracking-tight leading-tight mb-9 text-balance">
-              Can you do the same with{' '}
-              <span className="text-blue-600">big numbers</span>?
-            </h1>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setStage('game');
-              }}
-              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-base transition-colors cursor-pointer"
-            >
-              <span>Let&apos;s Try</span>
-              <ArrowRight size={18} />
-            </button>
-          </motion.div>
-        )}
+    <LessonStage>
+      <LessonTopBar
+        topicId="page-3"
+        subtitle={
+          slide === 1
+            ? 'Introduction'
+            : slide === 2
+            ? 'Climb to 9,000'
+            : slide === 3
+            ? '9,000 + 1,000'
+            : 'Write Ten Thousand'
+        }
+        totalSlides={4}
+        currentSlide={slide}
+        completedSlides={completedSlides}
+        onSelectSlide={selectSlide}
+        clueText={clueMap[slide]}
+        answerText={answerMap[slide]}
+        showClue={showClue}
+        showAnswer={effectiveShowAnswer}
+        onToggleClue={() => setShowClue((p) => !p)}
+        onToggleAnswer={() => setShowAnswer((p) => !p)}
+        onReset={handleReset}
+      />
 
-        {/* STAGE 2: STAIRCASE CLIMBING GAME (1,000 TO 9,000) */}
-        {stage === 'game' && (
-          <motion.div
-            key="game"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25, ease: 'easeOut' }}
-            className="relative overflow-hidden shrink-0"
-            style={{
-              width: BOARD_WIDTH * boardScale,
-              height: BOARD_HEIGHT * boardScale,
-            }}
-          >
-            <div
-              style={{
-                width: BOARD_WIDTH,
-                height: BOARD_HEIGHT,
-                transform: `scale(${boardScale})`,
-                transformOrigin: 'top left',
-              }}
-              className="absolute top-0 left-0 flex flex-col px-6 py-4"
-            >
-              {/* Top Prompt */}
-              <div className="mb-4 shrink-0">
-                <p className="text-sm font-medium text-indigo-600 mb-0.5">
-                  Adding by 1,000 · Build the Staircase
-                </p>
-                <h1 className="text-3xl font-bold text-gray-900 tracking-tight leading-tight">
-                  Let us start with <span className="text-blue-600 tabular-nums whitespace-nowrap">1,000</span>. Help Sezy climb to{' '}
-                  <span className="text-blue-600 tabular-nums whitespace-nowrap">9,000</span>
-                </h1>
-                <p className="text-sm text-gray-600 mt-1">
-                  Place the missing bricks in order by adding 1,000 each step. If a brick is in the wrong spot, the stair will break!
-                </p>
-              </div>
-
-              {/* Always Side-by-Side Two-Zone Stage */}
-              <div className="flex-1 flex flex-row gap-5 min-h-0">
-                {/* Left Zone: Ascending Staircase */}
+      {slide === 1 && (
+        <OpenIntroCanvas
+          badgeText="Reading & Writing Large Numbers · Book p. 1"
+          title="Can You Do the Same with Big Numbers?"
+          description="Let us start with 1,000 and climb step by step up to 9,000 — and then discover what happens when we add 1,000 more!"
+          mascotMood="wave"
+          visual={
+            <div className="flex flex-col items-end gap-2 p-4 rounded-2xl bg-white/85 border border-white">
+              {[9000, 3000, 2000, 1000].map((v, i) => (
                 <div
-                  onClick={() => {
-                    if (climbState === 'won') {
-                      handleGoToGift();
-                    }
-                  }}
-                  className={`flex-1 bg-white border border-gray-200 rounded-2xl p-4 relative overflow-hidden ${
-                    climbState === 'won' ? 'cursor-pointer' : ''
-                  }`}
+                  key={v}
+                  style={{ width: 96 + i * 24 }}
+                  className="py-1.5 px-3 rounded-lg bg-slate-800 text-white text-base font-bold tabular-nums text-center"
                 >
-                  <div
-                    aria-hidden="true"
-                    className="absolute left-4 right-4 bottom-[18px] h-px bg-gray-200"
+                  {formatNumber(v)}
+                </div>
+              ))}
+            </div>
+          }
+        />
+      )}
+
+      {slide === 2 && (
+        <>
+          <QuestionHeader>
+            Let us start with 1,000 and add 1,000 at each step to climb to 9,000.
+          </QuestionHeader>
+
+          <div className="flex-1 min-h-0 flex flex-row gap-5">
+            {/* Left: Staircase Canvas */}
+            <div className="flex-1 bg-white/95 border border-slate-200 rounded-2xl p-4 relative overflow-hidden">
+              <div className="relative w-full h-full">
+                <motion.div
+                  animate={{ left: sezyX, bottom: sezyY, rotate: sezyFallen ? -14 : 0 }}
+                  transition={{ type: 'spring', stiffness: 200, damping: 20 }}
+                  className="absolute z-20 pointer-events-none"
+                  style={{ width: SEZY_W, height: SEZY_H }}
+                >
+                  <Mascot3D
+                    mood={sezyMood}
+                    runDirection={climbState === 'climbing' ? 1 : 0}
+                    width={SEZY_W}
+                    height={SEZY_H}
                   />
+                </motion.div>
 
-                  <div className="relative w-full h-full">
-                    {/* Sezy Mascot Climbing on the Stairs */}
-                    <motion.div
-                      animate={{
-                        left: sezyX,
-                        bottom: sezyY,
-                        rotate: sezyFallen ? -16 : 0,
-                      }}
-                      transition={{
-                        type: 'spring',
-                        stiffness: sezyFallen ? 140 : 210,
-                        damping: sezyFallen ? 14 : 20,
-                      }}
-                      className="absolute z-20 pointer-events-none"
-                      style={{ width: SEZY_W, height: SEZY_H }}
+                {placedSlots.map((val, idx) => {
+                  const isFixed = idx === 0 || idx === 1 || idx === 8;
+                  const isGoal = idx === 8;
+                  const isActiveTarget = !isFixed && activeSlot === idx && climbState === 'building';
+                  const isBroken = brokenStepIndex === idx;
+                  const isVerified =
+                    !isFixed &&
+                    (climbState === 'climbing' || climbState === 'won' || climbState === 'broken') &&
+                    idx <= verifiedUpTo &&
+                    !isBroken;
+                  const x = getStepX(idx);
+                  const y = getStepY(idx);
+
+                  return (
+                    <div
+                      key={idx}
+                      style={{ left: x, bottom: y, width: STEP_WIDTH, height: STEP_HEIGHT }}
+                      className="absolute z-10"
                     >
-                      <Mascot3D
-                        mood={sezyMood}
-                        runDirection={climbState === 'climbing' ? 1 : 0}
-                        width={SEZY_W}
-                        height={SEZY_H}
-                      />
-                    </motion.div>
-
-                    {/* 9 Ascending Steps */}
-                    {placedSlots.map((val, idx) => {
-                      const isFixed = idx === 0 || idx === 1 || idx === 8;
-                      const isGoal = idx === 8;
-                      const isActiveTarget =
-                        !isFixed && activeSlot === idx && climbState === 'building';
-                      const isBroken = brokenStepIndex === idx;
-                      const isVerified =
-                        !isFixed &&
-                        (climbState === 'climbing' || climbState === 'won' || climbState === 'broken') &&
-                        idx <= verifiedUpTo &&
-                        !isBroken;
-
-                      const x = getStepX(idx);
-                      const y = getStepY(idx);
-
-                      return (
+                      {isFixed && (
                         <div
-                          key={idx}
-                          style={{
-                            left: x,
-                            bottom: y,
-                            width: STEP_WIDTH,
-                            height: STEP_HEIGHT,
-                          }}
-                          className="absolute z-10"
-                        >
-                          {isFixed && (
-                            <div
-                              aria-hidden="true"
-                              className="absolute top-full left-1/2 -translate-x-1/2 w-2 bg-gray-200/80"
-                              style={{ height: `${y + 4}px` }}
-                            />
-                          )}
+                          aria-hidden="true"
+                          className="absolute top-full left-1/2 -translate-x-1/2 w-2 bg-slate-200"
+                          style={{ height: `${y + 6}px` }}
+                        />
+                      )}
 
-                          {isBroken ? (
-                            <div className="relative w-full h-full flex items-center justify-center">
-                              <motion.div
-                                initial={{ rotate: 0, y: 0, x: 0 }}
-                                animate={{ rotate: -18, y: 24, x: -6 }}
-                                transition={{ duration: 0.38, ease: 'easeIn' }}
-                                className="w-1/2 h-full bg-rose-500 border border-rose-600 rounded-l-lg flex items-center justify-end pr-0.5 text-sm font-bold text-white tabular-nums overflow-hidden"
-                              >
-                                {val !== null ? formatNumber(val).slice(0, 2) : ''}
-                              </motion.div>
-                              <motion.div
-                                initial={{ rotate: 0, y: 0, x: 0 }}
-                                animate={{ rotate: 20, y: 28, x: 6 }}
-                                transition={{ duration: 0.38, ease: 'easeIn' }}
-                                className="w-1/2 h-full bg-rose-600 border border-rose-700 rounded-r-lg flex items-center justify-start pl-0.5 text-sm font-bold text-white tabular-nums overflow-hidden"
-                              >
-                                {val !== null ? formatNumber(val).slice(2) : ''}
-                              </motion.div>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={isFixed || climbState === 'climbing' || climbState === 'won'}
-                              onClick={() => handleSlotClick(idx)}
-                              aria-label={
-                                isFixed
-                                  ? `Fixed step ${formatNumber(EXPECTED_STEPS[idx])}`
-                                  : val !== null
-                                  ? `Step ${idx + 1} with brick ${formatNumber(val)}. Click to remove.`
-                                  : `Empty step ${idx + 1}. Click to select.`
-                              }
-                              className={`relative w-full h-full rounded-lg flex items-center justify-center gap-1 text-sm font-bold tabular-nums transition-colors duration-150 ${
-                                isGoal
-                                  ? 'bg-indigo-600 text-white border border-indigo-700 shadow-xs cursor-default'
-                                  : isFixed
-                                  ? 'bg-slate-800 text-white border border-slate-900 shadow-xs cursor-default'
-                                  : isVerified
-                                  ? 'bg-emerald-500 text-white border border-emerald-600 shadow-xs'
-                                  : val !== null
-                                  ? 'bg-amber-500 hover:bg-amber-600 text-white border border-amber-600 shadow-xs cursor-pointer'
-                                  : isActiveTarget
-                                  ? 'bg-blue-50 border-2 border-dashed border-blue-500 text-blue-600 cursor-pointer'
-                                  : 'bg-gray-50 hover:bg-blue-50/50 border-2 border-dashed border-gray-300 text-gray-400 cursor-pointer'
-                              }`}
-                            >
-                              {isGoal && <Flag size={13} className="shrink-0" />}
-                              <span>{val !== null ? formatNumber(val) : '?'}</span>
-                            </button>
-                          )}
+                      {isBroken ? (
+                        <div className="relative w-full h-full flex items-center justify-center">
+                          <motion.div
+                            animate={{ rotate: -16, y: 20, x: -5 }}
+                            className="w-1/2 h-full bg-rose-500 rounded-l-lg flex items-center justify-end pr-0.5 text-sm font-bold text-white tabular-nums"
+                          >
+                            {val !== null ? formatNumber(val).slice(0, 2) : ''}
+                          </motion.div>
+                          <motion.div
+                            animate={{ rotate: 18, y: 24, x: 5 }}
+                            className="w-1/2 h-full bg-rose-600 rounded-r-lg flex items-center justify-start pl-0.5 text-sm font-bold text-white tabular-nums"
+                          >
+                            {val !== null ? formatNumber(val).slice(2) : ''}
+                          </motion.div>
                         </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Right Zone: Missing Bricks Panel */}
-                <div className="w-[316px] shrink-0 bg-white border border-gray-200 rounded-2xl p-4 flex flex-col justify-between gap-3 overflow-hidden">
-                  <div>
-                    <div className="flex items-baseline justify-between mb-1">
-                      <h2 className="text-base font-semibold text-gray-900">Missing Bricks</h2>
-                      <span className="text-xs font-medium text-gray-500 tabular-nums">
-                        {placedMissingCount} / 6 placed
-                      </span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isFixed || climbState === 'climbing' || climbState === 'won'}
+                          onClick={() => handleSlotClick(idx)}
+                          className={`relative w-full h-full rounded-lg flex items-center justify-center gap-1 text-sm font-bold tabular-nums transition-colors ${
+                            isGoal
+                              ? 'bg-indigo-600 text-white border border-indigo-700 cursor-default'
+                              : isFixed
+                              ? 'bg-slate-800 text-white border border-slate-900 cursor-default'
+                              : isVerified
+                              ? 'bg-emerald-500 text-white border border-emerald-600'
+                              : val !== null
+                              ? 'bg-amber-500 hover:bg-amber-600 text-white border border-amber-600 cursor-pointer'
+                              : isActiveTarget
+                              ? 'bg-blue-50 border-2 border-dashed border-blue-500 text-blue-600 cursor-pointer'
+                              : 'bg-slate-50 hover:bg-blue-50/50 border-2 border-dashed border-slate-300 text-slate-400 cursor-pointer'
+                          }`}
+                        >
+                          {isGoal && <Flag size={13} className="shrink-0" />}
+                          <span>{val !== null ? formatNumber(val) : '?'}</span>
+                        </button>
+                      )}
                     </div>
-                    <p className="text-xs text-gray-500 mb-3">
-                      Tap a brick to place it on the staircase. Tap any placed brick to take it back.
-                    </p>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      {trayBricks.map((brick) => {
-                        const isPlaced = placedSlots.includes(brick);
-                        const isDisabled = climbState === 'climbing' || climbState === 'won';
-
-                        return (
-                          <button
-                            key={brick}
-                            type="button"
-                            disabled={isDisabled}
-                            onClick={() => handlePlaceBrick(brick)}
-                            className={`py-2.5 px-3 rounded-xl text-base font-bold tabular-nums border transition-colors duration-150 ${
-                              isPlaced
-                                ? 'bg-gray-50 border-gray-200 text-gray-400 line-through hover:bg-gray-100 cursor-pointer'
-                                : 'bg-amber-50 border-amber-300 text-amber-950 hover:bg-amber-100 hover:border-amber-400 cursor-pointer'
-                            } ${isDisabled ? 'opacity-60 cursor-default' : ''}`}
-                          >
-                            {formatNumber(brick)}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Feedback Message */}
-                  <div className="min-h-[60px] flex flex-col justify-center">
-                    <AnimatePresence mode="wait">
-                      {climbState === 'broken' && (
-                        <motion.div
-                          key="broken-msg"
-                          initial={{ opacity: 0, y: 6 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0 }}
-                          role="alert"
-                          className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm"
-                        >
-                          <div className="flex items-start gap-2">
-                            <XCircle size={17} className="text-rose-600 shrink-0 mt-0.5" />
-                            <div>
-                              <p className="font-semibold text-sm">Oops! The stair broke!</p>
-                              <p className="text-xs text-rose-700 mt-0.5 leading-snug">
-                                {brokenStepValue !== null
-                                  ? `${formatNumber(brokenStepValue)} is in the wrong place. Keep adding 1,000 in order!`
-                                  : 'Check the order of your bricks and try again.'}
-                              </p>
-                            </div>
-                          </div>
-                        </motion.div>
-                      )}
-
-                      {climbState === 'won' && (
-                        <motion.div
-                          key="won-msg"
-                          initial={{ opacity: 0, y: 6 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0 }}
-                          role="status"
-                          className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm"
-                        >
-                          <div className="flex items-start gap-2">
-                            <CheckCircle2 size={17} className="text-emerald-600 shrink-0 mt-0.5" />
-                            <div>
-                              <p className="font-bold text-sm">You Won!</p>
-                              <p className="text-xs text-emerald-700 mt-0.5 leading-snug">
-                                You crossed 9,000! Tap below to open your surprise gift.
-                              </p>
-                            </div>
-                          </div>
-                        </motion.div>
-                      )}
-
-                      {climbState === 'climbing' && (
-                        <motion.p
-                          key="climbing-msg"
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          exit={{ opacity: 0 }}
-                          className="text-sm font-medium text-blue-600 text-center"
-                        >
-                          Sezy is climbing the stairs...
-                        </motion.p>
-                      )}
-
-                      {climbState === 'building' && (
-                        <motion.p
-                          key="building-msg"
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          exit={{ opacity: 0 }}
-                          className="text-xs text-gray-500 text-center"
-                        >
-                          {isAllPlaced
-                            ? 'All bricks are placed! Press Climb Stairs to test your staircase.'
-                            : 'Fill all 6 empty steps between 2,000 and 9,000.'}
-                        </motion.p>
-                      )}
-                    </AnimatePresence>
-                  </div>
-
-                  {/* Action Buttons */}
-                  <div className="flex flex-col gap-2 shrink-0">
-                    {climbState === 'broken' ? (
-                      <button
-                        type="button"
-                        onClick={handleFixFromBreak}
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition-colors cursor-pointer"
-                      >
-                        <RotateCcw size={16} />
-                        <span>Fix Steps &amp; Try Again</span>
-                      </button>
-                    ) : climbState === 'won' ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={handleGoToGift}
-                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition-colors cursor-pointer"
-                        >
-                          <span>Open Your Gift</span>
-                          <ArrowRight size={16} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handlePlayAgain}
-                          className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-gray-50 text-gray-600 hover:text-gray-900 border border-gray-200 font-medium text-xs transition-colors cursor-pointer"
-                        >
-                          <RotateCcw size={14} />
-                          <span>Replay Stairs</span>
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          onClick={handleClimb}
-                          disabled={!isAllPlaced || climbState === 'climbing'}
-                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-gray-200 disabled:text-gray-500 text-white font-semibold text-sm transition-colors cursor-pointer disabled:cursor-not-allowed"
-                        >
-                          <Play size={16} />
-                          <span>
-                            {climbState === 'climbing'
-                              ? 'Climbing...'
-                              : isAllPlaced
-                              ? 'Climb Stairs'
-                              : `Place ${6 - placedMissingCount} More Brick${6 - placedMissingCount === 1 ? '' : 's'}`}
-                          </span>
-                        </button>
-
-                        {placedMissingCount > 0 && climbState === 'building' && (
-                          <button
-                            type="button"
-                            onClick={handleClearSteps}
-                            className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-gray-50 text-gray-600 hover:text-gray-900 border border-gray-200 font-medium text-xs transition-colors cursor-pointer"
-                          >
-                            <Trash2 size={14} />
-                            <span>Clear Steps</span>
-                          </button>
-                        )}
-                      </>
-                    )}
-                  </div>
-                </div>
+                  );
+                })}
               </div>
             </div>
-          </motion.div>
-        )}
 
-        {/* STAGE 3: SURPRISE GIFT BOX -> REVEALS "TEN THOUSAND" */}
-        {stage === 'gift' && (
-          <motion.div
-            key="gift"
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96 }}
-            transition={{ duration: 0.3, ease: 'easeOut' }}
-            className="w-full max-w-2xl mx-auto flex flex-col items-center justify-center text-center px-4"
-          >
-            <p className="text-sm sm:text-base font-medium text-indigo-600 mb-2">
-              You crossed 9,000!
-            </p>
-            <h1 className="text-2xl sm:text-4xl md:text-5xl font-bold text-gray-900 tracking-tight leading-tight mb-8 text-balance">
-              {giftOpened ? (
-                <>
-                  Your reward is <span className="text-blue-600 whitespace-nowrap">Ten Thousand</span>!
-                </>
-              ) : (
-                <>
-                  You earned a special <span className="text-blue-600">gift</span>!
-                </>
-              )}
-            </h1>
-
-            {/* Interactive Gift Box */}
-            <div className="relative flex flex-col items-center justify-center mb-8">
-              {/* Revealed "Ten Thousand" Card rising out of the opened gift box */}
-              <AnimatePresence>
-                {giftOpened && (
-                  <motion.div
-                    key="gift-reveal"
-                    initial={{ opacity: 0, y: 40, scale: 0.85 }}
-                    animate={{ opacity: 1, y: -12, scale: 1 }}
-                    transition={{ type: 'spring', stiffness: 220, damping: 18 }}
-                    className="relative z-20 mb-2 px-7 py-5 rounded-2xl bg-white border-2 border-blue-200 shadow-lg flex flex-col items-center"
-                  >
-                    <span className="text-xs sm:text-sm font-medium text-gray-500 tabular-nums mb-1">
-                      9,000 + 1,000
-                    </span>
-                    <span className="text-3xl sm:text-5xl font-extrabold text-blue-600 tracking-tight whitespace-nowrap">
-                      Ten Thousand
-                    </span>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              {/* Clickable Crafted Gift Box */}
-              <button
-                type="button"
-                onClick={handleOpenGift}
-                aria-label={giftOpened ? 'Continue to writing Ten Thousand' : 'Tap to open your gift box'}
-                className="relative focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-200 rounded-2xl p-2 cursor-pointer group"
-              >
-                {/* Burst Sparkles when opened */}
-                {giftOpened && (
-                  <div aria-hidden="true" className="pointer-events-none absolute -top-6 inset-x-0 flex justify-center gap-8">
-                    <motion.span
-                      initial={{ opacity: 1, y: 12, x: 0 }}
-                      animate={{ opacity: 0, y: -28, x: -24 }}
-                      transition={{ duration: 0.7, ease: 'easeOut' }}
-                      className="text-amber-500"
-                    >
-                      <Sparkles size={20} />
-                    </motion.span>
-                    <motion.span
-                      initial={{ opacity: 1, y: 12, x: 0 }}
-                      animate={{ opacity: 0, y: -32, x: 24 }}
-                      transition={{ duration: 0.7, ease: 'easeOut' }}
-                      className="text-blue-500"
-                    >
-                      <Sparkles size={20} />
-                    </motion.span>
-                  </div>
-                )}
-
-                <div className="relative w-36 h-32 sm:w-44 sm:h-40 flex flex-col items-center justify-end">
-                  {/* Gift Lid + Bow */}
-                  <motion.div
-                    animate={
-                      giftOpened
-                        ? { y: -42, x: 26, rotate: 24, opacity: 0 }
-                        : { y: [0, -3, 0], rotate: 0, opacity: 1 }
-                    }
-                    transition={
-                      giftOpened
-                        ? { duration: 0.45, ease: 'easeOut' }
-                        : { duration: 2.2, repeat: Infinity, ease: 'easeInOut' }
-                    }
-                    className="relative z-20 w-[108%] flex flex-col items-center"
-                  >
-                    {/* Ribbon Bow */}
-                    <div className="flex items-end justify-center -mb-1">
-                      <div className="w-7 h-5 rounded-tl-full rounded-tr-full rounded-bl-full border-4 border-amber-400 bg-amber-300/60 -mr-1.5" />
-                      <div className="w-7 h-5 rounded-tl-full rounded-tr-full rounded-br-full border-4 border-amber-400 bg-amber-300/60 -ml-1.5" />
-                    </div>
-                    {/* Lid Bar */}
-                    <div className="w-full h-8 sm:h-9 rounded-xl bg-blue-600 group-hover:bg-blue-700 border border-blue-700 shadow-sm relative flex items-center justify-center transition-colors">
-                      <div className="w-6 h-full bg-amber-400" />
-                    </div>
-                  </motion.div>
-
-                  {/* Gift Box Body */}
-                  <div className="relative z-10 w-full h-22 sm:h-26 rounded-b-2xl rounded-t-sm bg-blue-500 group-hover:bg-blue-600 border border-blue-600 shadow-md flex items-center justify-center overflow-hidden transition-colors -mt-0.5">
-                    {/* Vertical Ribbon */}
-                    <div className="w-6 h-full bg-amber-400" />
-                    {/* Horizontal Ribbon */}
-                    <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-4 bg-amber-400/90" />
-                  </div>
+            {/* Right: Missing Bricks Tray */}
+            <div className="w-[310px] shrink-0 bg-white/95 border border-slate-200 rounded-2xl p-5 flex flex-col justify-between">
+              <div>
+                <div className="flex items-baseline justify-between mb-1.5">
+                  <h3 className="text-lg font-semibold text-slate-900">Missing Bricks</h3>
+                  <span className="text-sm font-medium text-slate-500 tabular-nums">
+                    {placedMissingCount} / 6 placed
+                  </span>
                 </div>
-              </button>
-            </div>
-
-            {!giftOpened ? (
-              <p className="text-sm sm:text-base font-medium text-gray-600">
-                Tap the gift box to open it
-              </p>
-            ) : (
-              <motion.div
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.25, duration: 0.25 }}
-                className="flex flex-col items-center gap-4"
-              >
-                <p className="text-sm sm:text-base text-gray-600 max-w-md">
-                  When we add <span className="whitespace-nowrap tabular-nums">1,000</span> to <span className="whitespace-nowrap tabular-nums">9,000</span>, we get <strong className="text-gray-900 whitespace-nowrap">Ten Thousand</strong>!
+                <p className="text-sm text-slate-600 mb-4 leading-snug">
+                  Tap a brick to place it on the staircase. Tap any placed brick to return it.
                 </p>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setStage('write-number');
-                  }}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm sm:text-base transition-colors cursor-pointer"
-                >
-                  <span>Write It as a Number</span>
-                  <ArrowRight size={17} />
-                </button>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  {trayBricks.map((brick) => {
+                    const isPlaced = placedSlots.includes(brick);
+                    const isDisabled = climbState === 'climbing' || climbState === 'won';
+
+                    return (
+                      <button
+                        key={brick}
+                        type="button"
+                        disabled={isDisabled}
+                        onClick={() => handlePlaceBrick(brick)}
+                        className={`py-3 px-3 rounded-xl text-base font-bold tabular-nums border transition-colors ${
+                          isPlaced
+                            ? 'bg-slate-50 border-slate-200 text-slate-400 line-through hover:bg-slate-100 cursor-pointer'
+                            : 'bg-amber-50 border-amber-300 text-amber-950 hover:bg-amber-100 cursor-pointer'
+                        } ${isDisabled ? 'opacity-60 cursor-default' : ''}`}
+                      >
+                        {formatNumber(brick)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-600 leading-relaxed tabular-nums">
+                Start at <strong className="text-slate-900">1,000</strong> and add{' '}
+                <strong className="text-slate-900">1,000</strong> at every step until you reach{' '}
+                <strong className="text-indigo-700">9,000</strong>!
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {slide === 3 && (
+        <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-5 px-4">
+          <QuestionHeader centered>
+            When we add 1,000 to 9,000, what number do we get?
+          </QuestionHeader>
+
+          <AnimatePresence>
+            {giftOpened && (
+              <motion.div
+                initial={{ opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: -4 }}
+                transition={{ type: 'spring', stiffness: 220, damping: 18 }}
+                className="px-8 py-5 rounded-2xl bg-white border-2 border-blue-200 shadow-sm flex flex-col items-center"
+              >
+                <span className="text-base font-medium text-slate-500 tabular-nums mb-1">
+                  9,000 + 1,000
+                </span>
+                <span className="text-4xl font-bold text-blue-600 tracking-tight">
+                  Ten Thousand
+                </span>
               </motion.div>
             )}
-          </motion.div>
-        )}
+          </AnimatePresence>
 
-        {/* STAGE 4: WRITE "TEN THOUSAND" IN NUMBERS USING 1 AND 0 */}
-        {stage === 'write-number' && (
-          <motion.div
-            key="write-number"
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.28, ease: 'easeOut' }}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl mx-auto flex flex-col items-center justify-center text-center px-4"
+          <button
+            type="button"
+            onClick={() => {
+              setGiftOpened(true);
+              markSlideDone(3);
+            }}
+            aria-label="Open gift box"
+            className="relative p-3 rounded-2xl cursor-pointer focus-visible:outline-none"
           >
-            <p className="text-sm sm:text-base font-medium text-indigo-600 mb-2">
-              Your Turn · Use 1 and 0
-            </p>
-            <h1 className="text-2xl sm:text-4xl md:text-5xl font-bold text-gray-900 tracking-tight leading-tight mb-7 text-balance">
-              Can you write <span className="text-blue-600 whitespace-nowrap">Ten Thousand</span> in numbers?
-            </h1>
-
-            {/* Number Entry Box */}
-            <motion.div
-              animate={shakeInput ? { x: [0, -8, 8, -6, 6, 0] } : { x: 0 }}
-              transition={{ duration: 0.36, ease: 'easeInOut' }}
-              className={`w-full max-w-sm h-20 sm:h-24 rounded-2xl border-2 flex items-center justify-center px-6 mb-6 transition-colors duration-200 ${
-                isNumberSolved
-                  ? 'bg-emerald-50 border-emerald-500 text-emerald-700'
-                  : verifyStatus === 'wrong'
-                  ? 'bg-rose-50/70 border-rose-400 text-rose-700'
-                  : 'bg-white border-gray-200 text-gray-900'
-              }`}
-            >
-              {isNumberSolved ? (
-                <span className="text-4xl sm:text-5xl font-bold tabular-nums tracking-wider">
-                  10,000
-                </span>
-              ) : enteredDigits.length > 0 ? (
-                <span className="text-4xl sm:text-5xl font-bold tabular-nums tracking-widest">
-                  {enteredDigits}
-                </span>
-              ) : (
-                <span className="text-lg sm:text-xl font-medium text-gray-400">
-                  Tap 1 and 0 below
-                </span>
-              )}
-            </motion.div>
-
-            {/* Digit Pad: 1, 0, Backspace */}
-            {!isNumberSolved && (
-              <div className="flex items-center justify-center gap-3 sm:gap-4 mb-6">
-                <button
-                  type="button"
-                  onClick={() => handleAppendDigit('1')}
-                  aria-label="Enter digit 1"
-                  className="w-20 h-16 sm:w-24 sm:h-20 rounded-2xl bg-white hover:bg-blue-50 border border-gray-200 hover:border-blue-400 text-3xl sm:text-4xl font-bold text-gray-900 tabular-nums shadow-xs transition-colors cursor-pointer"
-                >
-                  1
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAppendDigit('0')}
-                  aria-label="Enter digit 0"
-                  className="w-20 h-16 sm:w-24 sm:h-20 rounded-2xl bg-white hover:bg-blue-50 border border-gray-200 hover:border-blue-400 text-3xl sm:text-4xl font-bold text-gray-900 tabular-nums shadow-xs transition-colors cursor-pointer"
-                >
-                  0
-                </button>
-                <button
-                  type="button"
-                  onClick={handleBackspace}
-                  disabled={enteredDigits.length === 0}
-                  aria-label="Delete last digit"
-                  className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gray-50 hover:bg-gray-100 disabled:opacity-40 border border-gray-200 text-gray-600 flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed"
-                >
-                  <Delete size={24} />
-                </button>
+            {giftOpened && (
+              <div className="pointer-events-none absolute -top-5 inset-x-0 flex justify-center gap-8">
+                <Sparkles size={20} className="text-amber-500" />
+                <Sparkles size={20} className="text-blue-500" />
               </div>
             )}
 
-            {/* Verify / Reset Actions */}
-            {!isNumberSolved && (
-              <div className="flex items-center justify-center gap-3 mb-5">
-                {enteredDigits.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleClearDigits}
-                    className="px-4 py-3 rounded-xl bg-white hover:bg-gray-50 border border-gray-200 text-gray-600 font-medium text-sm transition-colors cursor-pointer"
-                  >
-                    Clear
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={handleVerifyNumber}
-                  disabled={enteredDigits.length === 0}
-                  className="inline-flex items-center gap-2 px-7 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-gray-200 disabled:text-gray-500 text-white font-semibold text-base transition-colors cursor-pointer disabled:cursor-not-allowed"
-                >
-                  <CheckCircle2 size={18} />
-                  <span>Verify</span>
-                </button>
+            <div className="relative w-40 h-36 flex flex-col items-center justify-end">
+              <motion.div
+                animate={
+                  giftOpened
+                    ? { y: -36, x: 22, rotate: 20, opacity: 0 }
+                    : { y: [0, -3, 0], rotate: 0, opacity: 1 }
+                }
+                transition={
+                  giftOpened ? { duration: 0.4 } : { duration: 2.2, repeat: Infinity, ease: 'easeInOut' }
+                }
+                className="relative z-20 w-[108%] flex flex-col items-center"
+              >
+                <div className="flex items-end justify-center -mb-1">
+                  <div className="w-7 h-5 rounded-tl-full rounded-tr-full rounded-bl-full border-4 border-amber-400 bg-amber-300/60 -mr-1.5" />
+                  <div className="w-7 h-5 rounded-tl-full rounded-tr-full rounded-br-full border-4 border-amber-400 bg-amber-300/60 -ml-1.5" />
+                </div>
+                <div className="w-full h-9 rounded-xl bg-blue-600 border border-blue-700 flex items-center justify-center">
+                  <div className="w-6 h-full bg-amber-400" />
+                </div>
+              </motion.div>
+
+              <div className="relative z-10 w-full h-24 rounded-b-2xl bg-blue-500 border border-blue-600 flex items-center justify-center overflow-hidden -mt-0.5">
+                <div className="w-6 h-full bg-amber-400" />
+                <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-4 bg-amber-400/90" />
               </div>
-            )}
-
-            {/* Verification Feedback */}
-            <div className="min-h-[60px] flex flex-col items-center justify-center">
-              <AnimatePresence mode="wait">
-                {verifyStatus === 'wrong' && !isNumberSolved && (
-                  <motion.div
-                    key={`wrong-${enteredDigits}`}
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0 }}
-                    role="alert"
-                    className="inline-flex items-center gap-2 text-sm sm:text-base font-semibold text-rose-600"
-                  >
-                    <XCircle size={19} className="shrink-0" />
-                    <span>{verifyHint || 'Wrong answer, try again!'}</span>
-                  </motion.div>
-                )}
-
-                {isNumberSolved && (
-                  <motion.div
-                    key="genius-win"
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.28, ease: 'easeOut' }}
-                    role="status"
-                    className="flex flex-col items-center gap-4"
-                  >
-                    <div className="flex flex-col sm:flex-row items-center gap-3 sm:gap-5">
-                      <Mascot3D mood="dance" width={92} height={98} />
-                      <div className="text-center sm:text-left">
-                        <div className="inline-flex items-center gap-2 text-2xl sm:text-3xl font-bold text-emerald-600">
-                          <CheckCircle2 size={26} className="shrink-0" />
-                          <span>Great! You are a genius!</span>
-                        </div>
-                        <p className="text-sm sm:text-base text-gray-600 mt-1">
-                          <span className="whitespace-nowrap">Ten Thousand</span> is written as <strong className="text-gray-900 tabular-nums whitespace-nowrap">10,000</strong>.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-center gap-3">
-                      <button
-                        type="button"
-                        onClick={nextTopic}
-                        className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition-colors cursor-pointer"
-                      >
-                        <span>Next: Place Value Chart</span>
-                        <ArrowRight size={16} />
-                      </button>
-                      {!revealAnswers && (
-                        <button
-                          type="button"
-                          onClick={handlePlayAgain}
-                          className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-medium text-gray-600 bg-white border border-gray-200 hover:bg-gray-50 hover:text-gray-900 hover:border-gray-300 transition-colors cursor-pointer"
-                        >
-                          <RotateCcw size={15} />
-                          <span>Play Again</span>
-                        </button>
-                      )}
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
             </div>
+          </button>
+
+          <p className="text-base font-medium text-slate-600">
+            {giftOpened
+              ? 'When we add 1,000 to 9,000, we get Ten Thousand!'
+              : 'Tap the gift box to open your surprise'}
+          </p>
+        </div>
+      )}
+
+      {slide === 4 && (
+        <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-6 px-4">
+          <QuestionHeader centered>
+            Can you write Ten Thousand in numbers using 1 and 0?
+          </QuestionHeader>
+
+          <motion.div
+            animate={shakeInput ? { x: [0, -8, 8, -6, 6, 0] } : { x: 0 }}
+            transition={{ duration: 0.36 }}
+            className={`w-full max-w-md h-24 rounded-2xl border-2 flex items-center justify-center px-6 transition-colors ${
+              isNumberSolved
+                ? 'bg-emerald-50 border-emerald-500 text-emerald-700'
+                : verifyStatus === 'wrong'
+                ? 'bg-rose-50/70 border-rose-400 text-rose-700'
+                : 'bg-white border-slate-200 text-slate-900'
+            }`}
+          >
+            {isNumberSolved ? (
+              <span className="text-5xl font-bold tabular-nums tracking-wider">10,000</span>
+            ) : enteredDigits.length > 0 ? (
+              <span className="text-5xl font-bold tabular-nums tracking-widest">
+                {enteredDigits}
+              </span>
+            ) : (
+              <span className="text-xl font-medium text-slate-400">Tap 1 and 0 below</span>
+            )}
           </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+
+          {!isNumberSolved && (
+            <div className="flex items-center justify-center gap-4">
+              <button
+                type="button"
+                onClick={() => handleAppendDigit('1')}
+                className="w-24 h-20 rounded-2xl bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-400 text-4xl font-bold text-slate-900 tabular-nums transition-colors cursor-pointer"
+              >
+                1
+              </button>
+              <button
+                type="button"
+                onClick={() => handleAppendDigit('0')}
+                className="w-24 h-20 rounded-2xl bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-400 text-4xl font-bold text-slate-900 tabular-nums transition-colors cursor-pointer"
+              >
+                0
+              </button>
+              <button
+                type="button"
+                onClick={handleBackspace}
+                disabled={enteredDigits.length === 0}
+                aria-label="Delete last digit"
+                className="w-20 h-20 rounded-2xl bg-slate-50 hover:bg-slate-100 disabled:opacity-40 border border-slate-200 text-slate-600 flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed"
+              >
+                <Delete size={24} />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      <BottomActionDock
+        statusText={statusText}
+        statusTone={statusTone}
+        mascotMood={dockMood}
+        showMascot={slide > 1}
+        actionLabel={actionLabel}
+        onAction={onAction}
+        actionDisabled={actionDisabled}
+        onPrevious={onPrevious}
+      />
+    </LessonStage>
   );
 };

@@ -56,7 +56,7 @@ export const SplashScreen: React.FC<{ onComplete: () => void }> = ({ onComplete 
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, delay: 0.1, ease: 'easeOut' }}
-              className="text-blue-200 font-normal uppercase text-sm md:text-base mb-1"
+              className="text-blue-200 font-medium text-sm md:text-base mb-1"
             >
               NCERT
             </motion.div>
@@ -67,7 +67,7 @@ export const SplashScreen: React.FC<{ onComplete: () => void }> = ({ onComplete 
               transition={{ duration: 0.45, delay: 0.2, ease: 'easeOut' }}
               className="text-blue-100 font-normal text-base md:text-lg mb-5"
             >
-              Class 6 Mathematics
+              Class 5 Mathematics
             </motion.div>
 
             <motion.div

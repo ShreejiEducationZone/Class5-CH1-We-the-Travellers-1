@@ -1,21 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import {
-  ArrowRight,
-  CheckCircle2,
-  ChevronLeft,
-  HelpCircle,
-  Lightbulb,
-  RotateCcw,
-  Sparkles,
-  XCircle,
-} from 'lucide-react';
+import { motion } from 'motion/react';
+import { CheckCircle2 } from 'lucide-react';
 import { useMascot } from '../../context/MascotContext';
 import { useAppContext } from '../../context/AppContext';
-import { useDoubleTapHandler } from '../../hooks/useTapNavigation';
-import { Mascot3D } from '../mascot/Mascot3D';
-
-type Page21Stage = 'discover' | 'extend' | 'steps-quiz' | 'complete';
+import { MascotMood } from '../mascot/mascotTypes';
+import {
+  LessonStage,
+  LessonTopBar,
+  QuestionHeader,
+  OpenIntroCanvas,
+  StepDots,
+  BottomActionDock,
+} from '../ui/LessonLayout';
 
 const MIRA_ROWS = [
   { digits: '3, 7', dHigh: 7, dLow: 3, diff: 4, big: 73, small: 37, numDiff: 36 },
@@ -61,95 +57,70 @@ const STEPS_QUIZ: StepsQuizItem[] = [
       '72 − 27 = 45',
       '54 − 45 = 9',
     ],
-    note: 'Any pair with difference 2 (13, 24, 35, 46, 57, 68, 79) or (0, 9) takes the maximum 5 steps!',
+    note: 'Any pair with difference 2 (13, 24, 35, 46, 57, 68, 79) takes the maximum 5 steps!',
   },
 ];
 
 export const Page21: React.FC = () => {
-  const { setMascot, setMascotVisible, stopTimer } = useMascot();
-  const { revealAnswers, markCompleted, nextTopic, prevTopic } = useAppContext();
+  const { setMascotVisible, stopTimer } = useMascot();
+  const { revealAnswers, markCompleted, nextTopic } = useAppContext();
 
-  const [stage, setStage] = useState<Page21Stage>('discover');
+  const [slide, setSlide] = useState(1);
+  const [completedSlides, setCompletedSlides] = useState<number[]>([]);
+  const [showClue, setShowClue] = useState(false);
+  const [showAnswer, setShowAnswer] = useState(false);
 
-  // Stage 1: Discover 9 × diff rule
-  const [ruleSolved, setRuleSolved] = useState<boolean>(false);
+  // Slide 2: Discover 9 × diff rule
+  const [ruleSolved, setRuleSolved] = useState(false);
   const [ruleWrong, setRuleWrong] = useState<string | null>(null);
 
-  // Stage 2: Extend table for diffs 2, 3, 5, 7
-  const [extIdx, setExtIdx] = useState<number>(0);
+  // Slide 3: Extend table for diffs 2, 3, 5, 7
+  const [extIdx, setExtIdx] = useState(0);
   const [extPicked, setExtPicked] = useState<number[]>([]);
-  const [extSolved, setExtSolved] = useState<boolean>(false);
+  const [extSolvedMap, setExtSolvedMap] = useState<Record<number, boolean>>({});
   const [extError, setExtError] = useState<string | null>(null);
-  const [showExtHelp, setShowExtHelp] = useState<boolean>(false);
   const [extendedRows, setExtendedRows] = useState<
     Array<{ dLow: number; dHigh: number; diff: number; big: number; small: number; numDiff: number }>
   >([]);
 
-  // Stage 3: 3rd step & max step quiz
-  const [quizIdx, setQuizIdx] = useState<number>(0);
-  const [quizSolved, setQuizSolved] = useState<boolean>(false);
+  // Slide 4: 3rd step & max step quiz
+  const [quizIdx, setQuizIdx] = useState(0);
+  const [quizSolvedMap, setQuizSolvedMap] = useState<Record<string, boolean>>({});
   const [quizWrong, setQuizWrong] = useState<string | null>(null);
 
   const wrongTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    setMascotVisible(stage !== 'complete');
-    stopTimer();
-    if (stage !== 'complete') setMascot('curious');
-    return () => {
-      if (wrongTimerRef.current) window.clearTimeout(wrongTimerRef.current);
-      stopTimer();
-      setMascotVisible(true);
-    };
-  }, [stage, setMascot, setMascotVisible, stopTimer]);
-
   const currentExtend = EXTEND_TARGETS[extIdx];
   const currentQuiz = STEPS_QUIZ[quizIdx];
 
-  // Teacher "Reveal Answers" support
+  const isRuleSolved = ruleSolved || revealAnswers;
+  const isExtSolved = !!extSolvedMap[currentExtend.targetDiff] || revealAnswers;
+  const isQuizSolved = !!quizSolvedMap[currentQuiz.id] || revealAnswers;
+  const effectiveShowAnswer = showAnswer || revealAnswers;
+
   useEffect(() => {
-    if (!revealAnswers) return;
-    if (stage === 'discover') {
-      setRuleSolved(true);
-      setRuleWrong(null);
-      setMascot('dance');
-    } else if (stage === 'extend' && !extSolved) {
-      const [a, b] = currentExtend.examplePair;
-      const dLow = Math.min(a, b);
-      const dHigh = Math.max(a, b);
-      const big = dHigh * 10 + dLow;
-      const small = dLow * 10 + dHigh;
-      setExtPicked([dLow, dHigh]);
-      setExtSolved(true);
-      setExtError(null);
-      setExtendedRows((prev) => [
-        ...prev,
-        { dLow, dHigh, diff: dHigh - dLow, big, small, numDiff: big - small },
-      ]);
-      setMascot('dance');
-    } else if (stage === 'steps-quiz') {
-      setQuizSolved(true);
-      setQuizWrong(null);
-      setMascot('dance');
-    }
-  }, [revealAnswers, stage, extSolved, currentExtend, setMascot]);
+    setMascotVisible(false);
+    stopTimer();
+    return () => {
+      if (wrongTimerRef.current) window.clearTimeout(wrongTimerRef.current);
+      stopTimer();
+    };
+  }, [setMascotVisible, stopTimer]);
 
   const handleRulePick = (opt: string) => {
-    if (ruleSolved) return;
+    if (isRuleSolved) return;
     if (opt === '9 × diff') {
       setRuleSolved(true);
       setRuleWrong(null);
-      setMascot('dance');
+      setCompletedSlides((cs) => (cs.includes(2) ? cs : [...cs, 2]));
     } else {
       setRuleWrong(opt);
-      setMascot('sad');
       if (wrongTimerRef.current) window.clearTimeout(wrongTimerRef.current);
       wrongTimerRef.current = window.setTimeout(() => setRuleWrong(null), 1300);
     }
   };
 
   const handleExtDigitClick = (d: number) => {
-    if (extSolved) return;
+    if (isExtSolved) return;
     setExtError(null);
 
     if (extPicked.includes(d)) {
@@ -170,21 +141,22 @@ export const Page21: React.FC = () => {
       const big = dHigh * 10 + dLow;
       const small = dLow * 10 + dHigh;
       setExtPicked([dLow, dHigh]);
-      setExtSolved(true);
-      setShowExtHelp(false);
-      setExtendedRows((prev) => [
-        ...prev,
-        { dLow, dHigh, diff, big, small, numDiff: big - small },
-      ]);
-      setMascot('dance');
+      setExtSolvedMap((prev) => {
+        const next = { ...prev, [diff]: true };
+        if (Object.keys(next).length === EXTEND_TARGETS.length) {
+          setCompletedSlides((cs) => (cs.includes(3) ? cs : [...cs, 3]));
+        }
+        return next;
+      });
+      setExtendedRows((prev) => {
+        if (prev.some((r) => r.diff === diff)) return prev;
+        return [...prev, { dLow, dHigh, diff, big, small, numDiff: big - small }];
+      });
     } else {
       setExtPicked([first, d]);
       setExtError(
-        `${Math.max(first, d)} − ${Math.min(first, d)} = ${diff}, not ${
-          currentExtend.targetDiff
-        }! Try another 2nd digit.`
+        `${Math.max(first, d)} − ${Math.min(first, d)} = ${diff}, not ${currentExtend.targetDiff}!`
       );
-      setMascot('sad');
       if (wrongTimerRef.current) window.clearTimeout(wrongTimerRef.current);
       wrongTimerRef.current = window.setTimeout(() => {
         setExtPicked([first]);
@@ -192,154 +164,244 @@ export const Page21: React.FC = () => {
     }
   };
 
-  const handleNextExtend = () => {
-    if (extIdx < EXTEND_TARGETS.length - 1) {
-      setExtIdx((i) => i + 1);
-      setExtPicked([]);
-      setExtSolved(false);
-      setExtError(null);
-      setShowExtHelp(false);
-      setMascot('curious');
-    } else {
-      setStage('steps-quiz');
-    }
+  const selectExtend = (idx: number) => {
+    setExtIdx(idx);
+    setExtPicked([]);
+    setExtError(null);
+    setShowClue(false);
+    setShowAnswer(false);
   };
 
   const handleQuizPick = (opt: string) => {
-    if (quizSolved) return;
+    if (isQuizSolved) return;
     if (opt === currentQuiz.correct) {
-      setQuizSolved(true);
       setQuizWrong(null);
-      setMascot('dance');
-      if (quizIdx === STEPS_QUIZ.length - 1) {
-        markCompleted('page-21');
-      }
+      setQuizSolvedMap((prev) => {
+        const next = { ...prev, [currentQuiz.id]: true };
+        if (Object.keys(next).length === STEPS_QUIZ.length) {
+          setCompletedSlides((cs) => (cs.includes(4) ? cs : [...cs, 4]));
+          markCompleted('page-21');
+        }
+        return next;
+      });
     } else {
       setQuizWrong(opt);
-      setMascot('sad');
       if (wrongTimerRef.current) window.clearTimeout(wrongTimerRef.current);
       wrongTimerRef.current = window.setTimeout(() => setQuizWrong(null), 1300);
     }
   };
 
-  const handleResetAll = () => {
-    setRuleSolved(false);
-    setRuleWrong(null);
-    setExtIdx(0);
-    setExtPicked([]);
-    setExtSolved(false);
-    setExtError(null);
-    setShowExtHelp(false);
-    setExtendedRows([]);
-    setQuizIdx(0);
-    setQuizSolved(false);
+  const selectQuiz = (idx: number) => {
+    setQuizIdx(idx);
     setQuizWrong(null);
-    setStage('discover');
+    setShowClue(false);
+    setShowAnswer(false);
   };
 
-  const handleRootTap = useDoubleTapHandler(
-    () => {
-      if (stage === 'discover' && ruleSolved) {
-        setStage('extend');
-      } else if (stage === 'extend' && extSolved) {
-        handleNextExtend();
-      } else if (stage === 'steps-quiz' && quizSolved) {
-        if (quizIdx < STEPS_QUIZ.length - 1) {
-          setQuizIdx((i) => i + 1);
-          setQuizSolved(false);
-          setQuizWrong(null);
-          setMascot('curious');
-        } else {
-          markCompleted('page-21');
-          setStage('complete');
-        }
-      } else if (stage === 'complete') {
-        nextTopic();
-      }
-    },
-    () => {
-      if (stage === 'complete') {
-        setStage('steps-quiz');
-      } else if (stage === 'steps-quiz') {
-        if (quizIdx > 0) {
-          setQuizIdx((i) => i - 1);
-          setQuizSolved(false);
-          setQuizWrong(null);
-          setMascot('curious');
-        } else {
-          setStage('extend');
-        }
-      } else if (stage === 'extend') {
-        if (extIdx > 0) {
-          setExtIdx((i) => i - 1);
-          setExtPicked([]);
-          setExtSolved(false);
-          setExtError(null);
-          setShowExtHelp(false);
-          setMascot('curious');
-        } else {
-          setStage('discover');
-        }
-      } else if (stage === 'discover') {
-        prevTopic();
-      }
+  const handleReset = () => {
+    if (wrongTimerRef.current) window.clearTimeout(wrongTimerRef.current);
+    setShowClue(false);
+    setShowAnswer(false);
+    setRuleWrong(null);
+    setExtError(null);
+    setQuizWrong(null);
+    if (slide === 1) {
+      setCompletedSlides([]);
+      setRuleSolved(false);
+      setExtIdx(0);
+      setExtPicked([]);
+      setExtSolvedMap({});
+      setExtendedRows([]);
+      setQuizIdx(0);
+      setQuizSolvedMap({});
+    } else if (slide === 2) {
+      setRuleSolved(false);
+    } else if (slide === 3) {
+      setExtIdx(0);
+      setExtPicked([]);
+      setExtSolvedMap({});
+      setExtendedRows([]);
+    } else {
+      setQuizSolvedMap((prev) => {
+        const next = { ...prev };
+        delete next[currentQuiz.id];
+        return next;
+      });
     }
-  );
+  };
+
+  const sezyMood: MascotMood =
+    (slide === 2 && isRuleSolved) || (slide === 3 && isExtSolved) || (slide === 4 && isQuizSolved)
+      ? 'dance'
+      : ruleWrong || extError || quizWrong
+      ? 'sad'
+      : 'curious';
+
+  let statusText = "Tap Start Activity to explore Mira's subtraction table and secret 9× pattern.";
+  let statusTone: 'neutral' | 'success' | 'error' = 'neutral';
+  let actionLabel = 'Start Activity';
+  let onAction = () => {
+    setCompletedSlides((prev) => (prev.includes(1) ? prev : [...prev, 1]));
+    setSlide(2);
+  };
+  let onPrevious: (() => void) | undefined = undefined;
+
+  if (slide === 2) {
+    onPrevious = () => setSlide(1);
+    if (ruleWrong) {
+      statusTone = 'error';
+      statusText = 'Check 4 → 36 and 8 → 72! Which number times 4 equals 36?';
+    } else if (isRuleSolved) {
+      statusTone = 'success';
+      statusText = 'Yes! Number Difference = 9 × Digit Difference!';
+    } else {
+      statusText = 'Look at the table and pick the pattern linking Digit Difference to Number Difference.';
+    }
+    actionLabel = 'Next Slide';
+    onAction = () => {
+      setCompletedSlides((prev) => (prev.includes(2) ? prev : [...prev, 2]));
+      setSlide(3);
+      setShowClue(false);
+      setShowAnswer(false);
+    };
+  } else if (slide === 3) {
+    onPrevious = () => {
+      if (extIdx > 0) selectExtend(extIdx - 1);
+      else setSlide(2);
+    };
+    if (extError) {
+      statusTone = 'error';
+      statusText = extError;
+    } else if (isExtSolved) {
+      statusTone = 'success';
+      statusText = `9 × ${currentExtend.targetDiff} = ${9 * currentExtend.targetDiff}!`;
+    } else {
+      statusText = `Tap 2 digits whose difference is ${currentExtend.targetDiff}.`;
+    }
+
+    if (extIdx < EXTEND_TARGETS.length - 1) {
+      actionLabel = 'Next Step';
+      onAction = () => selectExtend(extIdx + 1);
+    } else {
+      actionLabel = 'Next Slide';
+      onAction = () => {
+        setCompletedSlides((prev) => (prev.includes(3) ? prev : [...prev, 3]));
+        setSlide(4);
+        setShowClue(false);
+        setShowAnswer(false);
+      };
+    }
+  } else if (slide === 4) {
+    onPrevious = () => {
+      if (quizIdx > 0) selectQuiz(quizIdx - 1);
+      else setSlide(3);
+    };
+    if (quizWrong) {
+      statusTone = 'error';
+      statusText = 'Try again! Count how many subtraction steps that pair takes.';
+    } else if (isQuizSolved) {
+      statusTone = 'success';
+      statusText = currentQuiz.note;
+    } else {
+      statusText = 'Choose the digit pair that matches the subtraction step count.';
+    }
+
+    if (quizIdx < STEPS_QUIZ.length - 1) {
+      actionLabel = 'Next Step';
+      onAction = () => selectQuiz(quizIdx + 1);
+    } else {
+      actionLabel = 'Next Page';
+      onAction = () => {
+        markCompleted('page-21');
+        nextTopic();
+      };
+    }
+  }
 
   return (
-    <div
-      onClick={handleRootTap}
-      className="w-full h-full flex flex-col items-center justify-center relative select-none overflow-y-auto px-5 sm:px-8 py-6"
-    >
-      <AnimatePresence mode="wait">
-        {/* STAGE 1: DISCOVER MIRA'S 9 × DIFFERENCE RELATIONSHIP */}
-        {stage === 'discover' && (
-          <motion.div
-            key="p21-discover"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.24 }}
-            className="w-full max-w-3xl mx-auto flex flex-col items-center text-center"
-          >
-            <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-50 border border-blue-200 text-blue-700 mb-3">
-              Part 1 of 3 · Spot Mira&apos;s Secret Pattern
-            </span>
+    <LessonStage>
+      <LessonTopBar
+        topicId="page-21"
+        subtitle={
+          slide === 1
+            ? 'Introduction'
+            : slide === 2
+            ? 'Part 1 · Find the 9× Pattern'
+            : slide === 3
+            ? `Part 2 · Extend Table (${extIdx + 1} of ${EXTEND_TARGETS.length})`
+            : `Part 3 · Step Challenges (${quizIdx + 1} of ${STEPS_QUIZ.length})`
+        }
+        totalSlides={4}
+        currentSlide={slide}
+        completedSlides={completedSlides}
+        onSelectSlide={(s) => {
+          setSlide(s);
+          setShowClue(false);
+          setShowAnswer(false);
+        }}
+        clueText={
+          slide === 2
+            ? 'Divide 36 by 4, 72 by 8, 54 by 6, and 9 by 1!'
+            : slide === 3
+            ? `Pick any two digits ${currentExtend.targetDiff} apart — for example ${currentExtend.examplePair[0]} and ${currentExtend.examplePair[1]}.`
+            : 'Start with a pair and trace the subtractions until you hit 9.'
+        }
+        answerText={
+          slide === 2
+            ? 'Number Difference = 9 × Digit Difference (36 = 9×4, 72 = 9×8, 54 = 9×6, 9 = 9×1).'
+            : slide === 3
+            ? `Example for difference ${currentExtend.targetDiff}: ${currentExtend.examplePair[0]} and ${currentExtend.examplePair[1]} → 9 × ${currentExtend.targetDiff} = ${9 * currentExtend.targetDiff}.`
+            : `${currentQuiz.prompt} Answer: ${currentQuiz.correct}.`
+        }
+        showClue={showClue}
+        showAnswer={effectiveShowAnswer}
+        onToggleClue={() => setShowClue((p) => !p)}
+        onToggleAnswer={() => setShowAnswer((p) => !p)}
+        onReset={handleReset}
+      />
 
-            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight mb-4 text-balance">
-              Compare the <span className="text-blue-600">Digit Difference</span> with the{' '}
-              <span className="text-emerald-600">Number Difference</span>!
-            </h1>
+      {slide === 1 && (
+        <OpenIntroCanvas
+          badgeText="Let Us Explore · Book p. 12–13"
+          title="Spot Mira's Secret Pattern"
+          description="Discover why Mira's subtraction puzzle always gives a multiple of 9, extend the table for other differences, and find which pairs take 3 or 5 steps!"
+          mascotMood="wave"
+        />
+      )}
 
-            {/* Mira's Clean Highlighted Table */}
-            <div className="w-full rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-xs mb-5">
+      {slide === 2 && (
+        <>
+          <QuestionHeader>
+            Compare the <span className="text-blue-600">Digit Difference</span> with the{' '}
+            <span className="text-emerald-600">Number Difference</span>!
+          </QuestionHeader>
+
+          <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-4">
+            <div className="w-full max-w-3xl rounded-2xl overflow-hidden border border-slate-200 bg-white">
               <table className="w-full border-collapse text-center">
                 <thead>
-                  <tr className="bg-amber-100 text-amber-950 text-xs sm:text-sm font-bold">
-                    <th className="py-2.5 px-3 border-r border-amber-200">Digits</th>
-                    <th className="py-2.5 px-3 border-r border-amber-200">
-                      Difference in Digits
-                    </th>
-                    <th className="py-2.5 px-3">Difference in Numbers</th>
+                  <tr className="bg-amber-100 text-amber-950 text-base font-bold">
+                    <th className="py-2.5 px-4 border-r border-amber-200">Digits</th>
+                    <th className="py-2.5 px-4 border-r border-amber-200">Difference in Digits</th>
+                    <th className="py-2.5 px-4">Difference in Numbers</th>
                   </tr>
                 </thead>
                 <tbody>
                   {MIRA_ROWS.map((row) => (
-                    <tr key={row.digits} className="border-t border-slate-200 even:bg-slate-50/50">
-                      <td className="py-2.5 px-3 font-bold text-slate-800 border-r border-slate-200 tabular-nums">
+                    <tr key={row.digits} className="border-t border-slate-200 even:bg-slate-50/50 text-base">
+                      <td className="py-2.5 px-4 font-bold text-slate-800 border-r border-slate-200 tabular-nums">
                         {row.digits}
                       </td>
-                      <td className="py-2.5 px-3 font-semibold text-blue-700 border-r border-slate-200 tabular-nums">
+                      <td className="py-2.5 px-4 font-semibold text-blue-700 border-r border-slate-200 tabular-nums">
                         {row.dHigh} − {row.dLow} ={' '}
-                        <span className="inline-block px-2 py-0.5 rounded-md bg-blue-50 font-extrabold">
+                        <span className="inline-block px-2 py-0.5 rounded-md bg-blue-50 font-bold">
                           {row.diff}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 font-semibold text-slate-800 tabular-nums">
-                        {row.big} − {row.small} ={' '}
-                        <strong className="text-emerald-700 font-extrabold">{row.numDiff}</strong>
-                        {ruleSolved && (
-                          <span className="ml-2 text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                      <td className="py-2.5 px-4 font-semibold text-slate-800 tabular-nums">
+                        {row.big} − {row.small} = <strong className="text-emerald-700">{row.numDiff}</strong>
+                        {isRuleSolved && (
+                          <span className="ml-2 text-sm font-bold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
                             9 × {row.diff}
                           </span>
                         )}
@@ -350,13 +412,12 @@ export const Page21: React.FC = () => {
               </table>
             </div>
 
-            {/* Relationship Question */}
-            <p className="text-sm sm:text-base font-semibold text-slate-700 mb-3">
+            <p className="text-lg font-semibold text-slate-700">
               How do we get <strong className="text-emerald-700">36, 72, 54, 9</strong> from{' '}
               <strong className="text-blue-700">4, 8, 6, 1</strong>?
             </p>
 
-            <div className="w-full max-w-xl grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-4">
+            <div className="w-full max-w-xl grid grid-cols-4 gap-3">
               {['5 × diff', '9 × diff', '10 × diff', '2 × diff'].map((opt) => {
                 const isCorrect = opt === '9 × diff';
                 const isWrong = ruleWrong === opt;
@@ -364,15 +425,15 @@ export const Page21: React.FC = () => {
                   <motion.button
                     key={opt}
                     type="button"
-                    disabled={ruleSolved}
+                    disabled={isRuleSolved}
                     onClick={() => handleRulePick(opt)}
                     animate={isWrong ? { x: [0, -5, 5, -4, 4, 0] } : { x: 0 }}
                     className={`py-3 rounded-xl border-2 text-base font-bold transition-colors ${
-                      ruleSolved && isCorrect
+                      isRuleSolved && isCorrect
                         ? 'bg-emerald-50 border-emerald-500 text-emerald-800 cursor-default'
                         : isWrong
                         ? 'bg-rose-50 border-rose-400 text-rose-700 cursor-pointer'
-                        : ruleSolved
+                        : isRuleSolved
                         ? 'bg-slate-50 border-slate-200 text-slate-400 cursor-default'
                         : 'bg-white hover:bg-blue-50 border-slate-200 hover:border-blue-400 text-slate-900 cursor-pointer'
                     }`}
@@ -382,108 +443,41 @@ export const Page21: React.FC = () => {
                 );
               })}
             </div>
+          </div>
+        </>
+      )}
 
-            <div className="min-h-[54px] flex items-center justify-center">
-              {ruleWrong && !ruleSolved && (
-                <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm font-medium">
-                  <XCircle size={16} />
-                  <span>Check 4 → 36 and 8 → 72! Which number times 4 equals 36?</span>
-                </div>
-              )}
-
-              {ruleSolved && (
-                <div className="flex flex-wrap items-center justify-center gap-3">
-                  <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm font-semibold">
-                    <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
-                    <span>Yes! Number Difference = 9 × Digit Difference!</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setStage('extend')}
-                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer"
-                  >
-                    <span>Next: Extend Table</span>
-                    <ArrowRight size={16} />
-                  </button>
-                </div>
-              )}
-            </div>
-          </motion.div>
-        )}
-
-        {/* STAGE 2: EXTEND TABLE FOR DIFFERENCES 2, 3, 5, 7 */}
-        {stage === 'extend' && (
-          <motion.div
-            key={`p21-extend-${currentExtend.targetDiff}`}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.24 }}
-            className="w-full max-w-3xl mx-auto flex flex-col items-center text-center"
-          >
-            <div className="w-full flex items-center justify-between gap-3 mb-3">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setStage('discover')}
-                  className="p-1.5 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-slate-800 cursor-pointer"
-                >
-                  <ChevronLeft size={15} />
-                </button>
-                <span className="px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 border border-indigo-200 text-indigo-700">
-                  Part 2 of 3 · Extend the Table ({extIdx + 1} / {EXTEND_TARGETS.length})
-                </span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowExtHelp((v) => !v)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer ${
-                  showExtHelp
-                    ? 'bg-amber-100 border-amber-300 text-amber-900'
-                    : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
-                }`}
-              >
-                <HelpCircle size={13} className="text-amber-500" />
-                <span>Help</span>
-              </button>
-            </div>
-
-            {showExtHelp && (
-              <div className="w-full mb-3 px-4 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs sm:text-sm font-medium">
-                Hint: Pick any 2 digits that are{' '}
-                <strong>{currentExtend.targetDiff} apart</strong> — for example{' '}
-                <strong>
-                  {currentExtend.examplePair[0]} and {currentExtend.examplePair[1]}
-                </strong>
-                !
-              </div>
-            )}
-
-            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight mb-2">
+      {slide === 3 && (
+        <>
+          <div className="flex items-center justify-between gap-3 shrink-0">
+            <QuestionHeader>
               Choose any 2 digits whose difference is{' '}
-              <span className="text-blue-600 tabular-nums">{currentExtend.targetDiff}</span>
-            </h1>
-            <p className="text-sm text-slate-500 mb-5 tabular-nums">
-              Then the number difference will automatically be{' '}
-              <span className="whitespace-nowrap">9 × {currentExtend.targetDiff} = {9 * currentExtend.targetDiff}</span>!
-            </p>
+              <span className="text-blue-600 tabular-nums">{currentExtend.targetDiff}</span> (9 × {currentExtend.targetDiff} ={' '}
+              {9 * currentExtend.targetDiff}).
+            </QuestionHeader>
+            <StepDots
+              total={EXTEND_TARGETS.length}
+              current={extIdx}
+              completed={EXTEND_TARGETS.map((t, i) => (extSolvedMap[t.targetDiff] ? i : -1)).filter((i) => i >= 0)}
+              onSelect={selectExtend}
+            />
+          </div>
 
-            {/* 1..9 Digit Picker */}
-            <div className="flex flex-wrap items-center justify-center gap-2 mb-5">
+          <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-5">
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
               {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => {
                 const picked = extPicked.includes(d);
                 return (
                   <button
                     key={d}
                     type="button"
-                    disabled={extSolved}
+                    disabled={isExtSolved}
                     onClick={() => handleExtDigitClick(d)}
-                    className={`w-11 h-11 rounded-xl border-2 text-lg font-extrabold tabular-nums transition-all cursor-pointer disabled:cursor-default ${
+                    className={`w-12 h-12 rounded-xl border-2 text-xl font-bold tabular-nums transition-colors cursor-pointer disabled:cursor-default ${
                       picked
-                        ? extSolved
+                        ? isExtSolved
                           ? 'bg-emerald-600 border-emerald-700 text-white'
-                          : 'bg-blue-600 border-blue-700 text-white scale-105'
+                          : 'bg-blue-600 border-blue-700 text-white'
                         : 'bg-white hover:bg-blue-50 border-slate-200 hover:border-blue-300 text-slate-800'
                     }`}
                   >
@@ -493,10 +487,9 @@ export const Page21: React.FC = () => {
               })}
             </div>
 
-            {/* Extended Rows Built So Far */}
             {extendedRows.length > 0 && (
-              <div className="w-full rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-xs mb-4">
-                <table className="w-full border-collapse text-center text-xs sm:text-sm">
+              <div className="w-full max-w-2xl rounded-2xl overflow-hidden border border-slate-200 bg-white">
+                <table className="w-full border-collapse text-center text-base">
                   <thead>
                     <tr className="bg-amber-100 text-amber-950 font-bold">
                       <th className="py-2 px-3 border-r border-amber-200">Your Digits</th>
@@ -522,77 +515,25 @@ export const Page21: React.FC = () => {
                 </table>
               </div>
             )}
+          </div>
+        </>
+      )}
 
-            <div className="min-h-[54px] flex items-center justify-center">
-              {extError && !extSolved && (
-                <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm font-medium">
-                  <XCircle size={16} />
-                  <span>{extError}</span>
-                </div>
-              )}
+      {slide === 4 && (
+        <>
+          <div className="flex items-center justify-end gap-3 shrink-0">
+            <StepDots
+              total={STEPS_QUIZ.length}
+              current={quizIdx}
+              completed={STEPS_QUIZ.map((q, i) => (quizSolvedMap[q.id] ? i : -1)).filter((i) => i >= 0)}
+              onSelect={selectQuiz}
+            />
+          </div>
 
-              {extSolved && (
-                <div className="flex flex-wrap items-center justify-center gap-3">
-                  <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm font-semibold tabular-nums">
-                    <CheckCircle2 size={18} className="text-emerald-600" />
-                    <span>
-                      9 × {currentExtend.targetDiff} = {9 * currentExtend.targetDiff}!
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleNextExtend}
-                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer"
-                  >
-                    <span>
-                      {extIdx < EXTEND_TARGETS.length - 1
-                        ? `Next: Difference ${EXTEND_TARGETS[extIdx + 1].targetDiff}`
-                        : 'Next: Step Challenges'}
-                    </span>
-                    <ArrowRight size={16} />
-                  </button>
-                </div>
-              )}
-            </div>
-          </motion.div>
-        )}
+          <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-6">
+            <QuestionHeader centered>{currentQuiz.prompt}</QuestionHeader>
 
-        {/* STAGE 3: 3RD SUBTRACTION & MAX SUBTRACTION CHALLENGES */}
-        {stage === 'steps-quiz' && (
-          <motion.div
-            key={`p21-quiz-${currentQuiz.id}`}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.24 }}
-            className="w-full max-w-3xl mx-auto flex flex-col items-center text-center"
-          >
-            <div className="flex items-center gap-2 mb-4">
-              <button
-                type="button"
-                onClick={() => {
-                  if (quizIdx > 0) {
-                    setQuizIdx(0);
-                    setQuizSolved(false);
-                    setQuizWrong(null);
-                  } else {
-                    setStage('extend');
-                  }
-                }}
-                className="p-1.5 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-slate-800 cursor-pointer"
-              >
-                <ChevronLeft size={15} />
-              </button>
-              <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 border border-emerald-200 text-emerald-700">
-                Part 3 of 3 · Question {quizIdx + 1} of {STEPS_QUIZ.length}
-              </span>
-            </div>
-
-            <h1 className="text-2xl sm:text-4xl font-bold text-slate-900 tracking-tight leading-snug mb-6 text-balance">
-              {currentQuiz.prompt}
-            </h1>
-
-            <div className="w-full max-w-xl grid grid-cols-2 gap-3 mb-5">
+            <div className="w-full max-w-xl grid grid-cols-2 gap-4">
               {currentQuiz.options.map((opt) => {
                 const isCorrect = opt === currentQuiz.correct;
                 const isWrong = quizWrong === opt;
@@ -601,15 +542,15 @@ export const Page21: React.FC = () => {
                   <motion.button
                     key={opt}
                     type="button"
-                    disabled={quizSolved}
+                    disabled={isQuizSolved}
                     onClick={() => handleQuizPick(opt)}
                     animate={isWrong ? { x: [0, -6, 6, -4, 4, 0] } : { x: 0 }}
-                    className={`px-5 py-4 rounded-2xl border-2 text-xl sm:text-2xl font-bold tabular-nums transition-colors ${
-                      quizSolved && isCorrect
+                    className={`px-5 py-5 rounded-2xl border-2 text-2xl font-bold tabular-nums transition-colors ${
+                      isQuizSolved && isCorrect
                         ? 'bg-emerald-50 border-emerald-500 text-emerald-800 cursor-default'
                         : isWrong
                         ? 'bg-rose-50 border-rose-400 text-rose-700 cursor-pointer'
-                        : quizSolved
+                        : isQuizSolved
                         ? 'bg-slate-50 border-slate-200 text-slate-400 cursor-default'
                         : 'bg-white hover:bg-blue-50 border-slate-200 hover:border-blue-400 text-slate-900 cursor-pointer'
                     }`}
@@ -620,116 +561,34 @@ export const Page21: React.FC = () => {
               })}
             </div>
 
-            <div className="min-h-[84px] flex flex-col items-center justify-center gap-3">
-              {quizWrong && !quizSolved && (
-                <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-medium">
-                  <XCircle size={17} />
-                  <span>Try again! Count how many subtraction steps that pair takes.</span>
+            {isQuizSolved && (
+              <div className="flex flex-col items-center gap-2.5">
+                <div className="flex flex-wrap items-center justify-center gap-2 text-sm font-bold text-emerald-800 tabular-nums">
+                  {currentQuiz.chainLabels.map((lbl, idx) => (
+                    <span key={lbl} className="px-3.5 py-1 rounded-full bg-emerald-50 border border-emerald-200">
+                      {idx + 1}. {lbl}
+                    </span>
+                  ))}
                 </div>
-              )}
-
-              {quizSolved && (
-                <motion.div
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="w-full flex flex-col items-center gap-3"
-                >
-                  <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-bold text-emerald-800 tabular-nums">
-                    {currentQuiz.chainLabels.map((lbl, idx) => (
-                      <span
-                        key={lbl}
-                        className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200"
-                      >
-                        {idx + 1}. {lbl}
-                      </span>
-                    ))}
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-center gap-3">
-                    <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs sm:text-sm font-semibold">
-                      <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
-                      <span>{currentQuiz.note}</span>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (quizIdx < STEPS_QUIZ.length - 1) {
-                          setQuizIdx((i) => i + 1);
-                          setQuizSolved(false);
-                          setQuizWrong(null);
-                          setMascot('curious');
-                        } else {
-                          markCompleted('page-21');
-                          setStage('complete');
-                        }
-                      }}
-                      className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer"
-                    >
-                      <span>{quizIdx < STEPS_QUIZ.length - 1 ? 'Next Question' : 'Finish'}</span>
-                      <ArrowRight size={16} />
-                    </button>
-                  </div>
-                </motion.div>
-              )}
-            </div>
-          </motion.div>
-        )}
-
-        {/* SUMMARY */}
-        {stage === 'complete' && (
-          <motion.div
-            key="p21-complete"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.28 }}
-            className="w-full max-w-2xl mx-auto flex flex-col items-center text-center px-4"
-          >
-            <div className="mb-3">
-              <Mascot3D mood="dance" width={132} height={140} />
-            </div>
-
-            <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight mb-2">
-              You Mastered the <span className="text-emerald-600">Magic 9 Pattern</span>!
-            </h1>
-
-            <div className="w-full rounded-2xl border border-slate-200 bg-white p-5 text-left space-y-3 text-sm text-slate-700 mb-6">
-              <div className="flex items-start gap-2.5">
-                <Sparkles size={17} className="text-amber-500 shrink-0 mt-0.5" />
-                <span>
-                  <strong>Golden Rule:</strong> Number Difference ={' '}
-                  <strong className="text-blue-700">9 × Digit Difference</strong>.
-                </span>
+                <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-base font-semibold">
+                  <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
+                  <span>{currentQuiz.note}</span>
+                </div>
               </div>
-              <div className="flex items-start gap-2.5">
-                <Lightbulb size={17} className="text-indigo-500 shrink-0 mt-0.5" />
-                <span>
-                  <strong>3rd Subtraction:</strong> Pairs with digit difference{' '}
-                  <strong>3</strong> (14, 25, 36, 47, 58, 69) or <strong>8</strong> (19) reach 9 in
-                  3 steps.
-                </span>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <CheckCircle2 size={17} className="text-emerald-600 shrink-0 mt-0.5" />
-                <span>
-                  <strong>Maximum Steps (5):</strong> Pairs with digit difference{' '}
-                  <strong>2</strong> (13, 24, 35, 46, 57, 68, 79) or (0, 9) take 5 subtractions!
-                </span>
-              </div>
-            </div>
+            )}
+          </div>
+        </>
+      )}
 
-            <button
-              type="button"
-              onClick={handleResetAll}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold text-sm cursor-pointer"
-            >
-              <RotateCcw size={15} />
-              <span>Explore Again</span>
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+      <BottomActionDock
+        statusText={statusText}
+        statusTone={statusTone}
+        mascotMood={sezyMood}
+        showMascot={slide > 1}
+        actionLabel={actionLabel}
+        onAction={onAction}
+        onPrevious={onPrevious}
+      />
+    </LessonStage>
   );
 };

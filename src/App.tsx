@@ -5,6 +5,7 @@ import { Sidebar } from './components/layout/Sidebar';
 import { TopNavbar } from './components/layout/TopNavbar';
 import { ContentArea } from './components/layout/ContentArea';
 import { SplashScreen } from './components/layout/SplashScreen';
+import { PointerOverlay } from './components/layout/PointerOverlay';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -24,7 +25,7 @@ class AppErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen w-full flex flex-col items-center justify-center bg-slate-50 px-6 text-center">
+        <div className="h-dvh w-full flex flex-col items-center justify-center bg-[#f5f6f8] px-6 text-center">
           <h1 className="text-xl font-bold text-slate-900 mb-2">Something went wrong</h1>
           <p className="text-sm text-slate-600 mb-4 max-w-md">{this.state.message}</p>
           <button
@@ -48,7 +49,6 @@ export default function App() {
     setShowSplash(false);
   }, []);
 
-  // Hard fail-safe: guarantee splash screen can never remain stuck under any circumstance
   useEffect(() => {
     if (!showSplash) return;
     const failsafe = window.setTimeout(() => {
@@ -62,9 +62,10 @@ export default function App() {
       <AppProvider>
         <MascotProvider>
           {showSplash && <SplashScreen onComplete={handleSplashComplete} />}
-          <div className="h-screen w-full flex bg-gray-50 font-sans text-gray-900 overflow-hidden flex-col md:flex-row">
+          <PointerOverlay />
+          <div className="h-dvh w-full flex bg-[#f5f6f8] font-sans text-slate-900 overflow-hidden flex-col md:flex-row">
             <Sidebar />
-            <div className="flex-1 flex flex-col min-w-0 h-screen md:h-auto overflow-hidden">
+            <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
               <TopNavbar />
               <ContentArea />
             </div>
