@@ -506,7 +506,7 @@ export const Page9: React.FC = () => {
       {slide === 4 && (
         <>
           <div className="flex items-center justify-between gap-4 shrink-0">
-            <QuestionHeader>
+            <QuestionHeader className="flex-1 min-w-0">
               Use the number line below to find the position of the numbers. Fill in the blanks.
             </QuestionHeader>
             <StepDots
@@ -522,7 +522,7 @@ export const Page9: React.FC = () => {
           </div>
 
           <div className="flex-1 min-h-0 flex flex-col items-center justify-center max-w-5xl mx-auto w-full gap-4">
-            <div className="w-full bg-white rounded-2xl border border-slate-200 px-10 py-12">
+            <div className="w-full px-10 py-10">
               <div className="relative h-12 flex items-center">
                 <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-[3px] bg-amber-600/85 rounded-full" />
                 <div className="absolute -left-2 top-1/2 -translate-y-1/2 w-0 h-0 border-y-[6px] border-y-transparent border-r-[9px] border-r-amber-600/85" />
@@ -586,7 +586,7 @@ export const Page9: React.FC = () => {
                       <div
                         key={tickIdx}
                         style={{ left: `${pct}%` }}
-                        className="absolute top-0 -translate-x-1/2 w-[72px] h-11 rounded-lg border-2 border-dashed border-amber-500/80 bg-amber-50/40 flex items-center justify-center text-[15px] font-bold text-slate-900 tabular-nums"
+                        className="absolute top-0 -translate-x-1/2 w-[72px] h-11 rounded-lg border-2 border-dashed border-amber-500/80 bg-amber-50/90 flex items-center justify-center text-[15px] font-bold text-slate-900 tabular-nums"
                       >
                         {fmt(val)}
                       </div>

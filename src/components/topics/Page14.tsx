@@ -574,7 +574,7 @@ export const Page14: React.FC = () => {
       {slide === 2 && (
         <>
           <div className="flex items-center justify-between gap-3 shrink-0">
-            <QuestionHeader>
+            <QuestionHeader className="flex-1 min-w-0">
               {currentQ.promptPrefix}
               <span className="text-blue-600">{currentQ.highlight}</span>
               {currentQ.promptSuffix}

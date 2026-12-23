@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { GripHorizontal, Flag, X, TrendingUp, TrendingDown } from 'lucide-react';
 import { useMascot } from '../../context/MascotContext';
@@ -585,14 +586,14 @@ export const Page8: React.FC = () => {
       {slide === 2 && (
         <>
           <div className="flex items-center justify-between gap-3 shrink-0">
-            <QuestionHeader>
+            <QuestionHeader className="flex-1 min-w-0">
               {levelIdx === 0
                 ? 'Arrange the following numbers in increasing order. You may use the number line.'
                 : isAsc
                 ? 'Arrange the numbers in ascending order (Smallest → Largest).'
                 : 'Arrange the numbers in descending order (Largest → Smallest).'}
             </QuestionHeader>
-            <div className="flex items-center gap-1 shrink-0">
+            <div className="flex flex-wrap items-center justify-end gap-1 max-w-[280px] shrink-0">
               {ORDER_LEVELS.map((lvl, idx) => {
                 const isDone = completedIds.includes(lvl.id);
                 const isCurrent = idx === levelIdx;
@@ -603,7 +604,7 @@ export const Page8: React.FC = () => {
                     type="button"
                     onClick={() => selectLevel(idx)}
                     title={`Challenge ${lvl.id} (${isLvlAsc ? 'Ascending' : 'Descending'})`}
-                    className={`w-6 h-6 rounded-full text-xs font-bold tabular-nums transition-colors cursor-pointer ${
+                    className={`w-6 h-6 rounded-full text-[11px] font-bold tabular-nums flex items-center justify-center transition-colors cursor-pointer ${
                       isCurrent
                         ? isLvlAsc
                           ? 'bg-blue-600 text-white'
@@ -927,7 +928,7 @@ export const Page8: React.FC = () => {
         onPrevious={onPrevious}
       />
 
-      {activeDrag && activeDrag.hasMoved && (
+      {activeDrag && activeDrag.hasMoved && createPortal(
         <div
           style={{
             position: 'fixed',
@@ -940,7 +941,8 @@ export const Page8: React.FC = () => {
         >
           <GripHorizontal size={14} className="text-blue-400" />
           <span>{formatNumber(activeDrag.value)}</span>
-        </div>
+        </div>,
+        document.body
       )}
     </LessonStage>
   );

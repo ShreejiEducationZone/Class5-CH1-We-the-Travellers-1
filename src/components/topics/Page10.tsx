@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { useMascot } from '../../context/MascotContext';
 import { useAppContext } from '../../context/AppContext';
 import {
@@ -609,7 +610,7 @@ export const Page10: React.FC = () => {
         onPrevious={onPrevious}
       />
 
-      {activeDrag && activeDrag.hasMoved && (
+      {activeDrag && activeDrag.hasMoved && createPortal(
         <div
           style={{
             position: 'fixed',
@@ -621,7 +622,8 @@ export const Page10: React.FC = () => {
           className="pointer-events-none w-24 h-28 rounded-2xl border-2 border-blue-500 bg-white text-blue-950 font-bold text-5xl tabular-nums shadow-lg flex items-center justify-center"
         >
           {activeDrag.digit}
-        </div>
+        </div>,
+        document.body
       )}
     </LessonStage>
   );

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Bike,
@@ -991,7 +992,7 @@ export const Page22: React.FC = () => {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
-                className="w-full max-w-4xl rounded-3xl bg-white/90 border border-slate-200/90 p-7 shadow-xs flex flex-col items-center gap-6"
+                className="w-full max-w-4xl py-3 flex flex-col items-center gap-6"
               >
                 <p className="text-base text-slate-600 font-medium">
                   Tap each <strong className="text-amber-700">?</strong> box to reveal an example between{' '}
@@ -1013,7 +1014,7 @@ export const Page22: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setQ1Revealed([true, true, true, true, true])}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-sm font-semibold cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-sm font-semibold cursor-pointer transition-colors"
                   >
                     <Eye size={15} className="text-emerald-600" />
                     <span>Reveal All 5</span>
@@ -1028,7 +1029,7 @@ export const Page22: React.FC = () => {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
-                className="w-full max-w-4xl rounded-3xl bg-white/90 border border-slate-200/90 p-7 shadow-xs flex flex-col items-center gap-6"
+                className="w-full max-w-4xl py-3 flex flex-col items-center gap-6"
               >
                 <p className="text-base text-slate-600 font-medium">
                   Tap each <strong className="text-amber-700">?</strong> box to reveal an example between{' '}
@@ -1050,7 +1051,7 @@ export const Page22: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setQ2Revealed([true, true, true, true, true])}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-sm font-semibold cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-sm font-semibold cursor-pointer transition-colors"
                   >
                     <Eye size={15} className="text-emerald-600" />
                     <span>Reveal All 5</span>
@@ -1065,7 +1066,7 @@ export const Page22: React.FC = () => {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
-                className="w-full max-w-2xl rounded-3xl bg-white/90 border border-slate-200/90 p-7 shadow-xs flex flex-col items-center gap-6"
+                className="w-full max-w-2xl py-2 flex flex-col items-center gap-6"
               >
                 <div className="w-full space-y-4">
                   <div>
@@ -1161,7 +1162,7 @@ export const Page22: React.FC = () => {
             </div>
 
             {/* 6 PODIUM SLOTS */}
-            <div className="rounded-3xl bg-white/95 border border-slate-200 shadow-xs p-3.5">
+            <div className="py-1">
               <div className="flex items-center justify-between text-sm font-semibold text-slate-600 mb-2 px-1">
                 <span>{activeChallenge.leftEndpoint}</span>
                 <span>
@@ -1172,7 +1173,7 @@ export const Page22: React.FC = () => {
                 <span>{activeChallenge.rightEndpoint}</span>
               </div>
 
-              <div className="grid grid-cols-6 gap-2.5">
+              <div className="grid grid-cols-6 gap-3">
                 {activeSlots.map((itemId, idx) => {
                   const item = findItem(itemId);
                   const isCorrectHere = activeChecked && item?.id === activeSortExpected[idx].id;
@@ -1199,16 +1200,16 @@ export const Page22: React.FC = () => {
                           hasMoved: false,
                         });
                       }}
-                      className={`h-26 rounded-2xl border-2 p-2 flex flex-col items-center justify-center transition-colors touch-none ${
+                      className={`h-28 rounded-2xl border-2 p-2.5 flex flex-col items-center justify-center transition-colors touch-none ${
                         isCorrectHere
                           ? 'bg-emerald-50 border-emerald-500'
                           : isWrongHere
                           ? 'bg-rose-50 border-rose-400 cursor-grab'
                           : item
-                          ? 'bg-blue-50/40 border-blue-300 cursor-grab active:cursor-grabbing'
+                          ? 'bg-white border-blue-400 cursor-grab active:cursor-grabbing'
                           : isHovered
                           ? 'bg-blue-50 border-blue-500 ring-2 ring-blue-200'
-                          : 'bg-slate-50 border-dashed border-slate-300'
+                          : 'bg-white/80 border-dashed border-slate-300'
                       }`}
                     >
                       <span className="text-xs font-semibold text-slate-400 tabular-nums mb-0.5">
@@ -1241,7 +1242,7 @@ export const Page22: React.FC = () => {
                           </span>
                         </>
                       ) : (
-                        <span className="text-sm font-medium text-slate-300">Drop here</span>
+                        <span className="text-sm font-medium text-slate-400">Drop here</span>
                       )}
                     </div>
                   );
@@ -1250,8 +1251,8 @@ export const Page22: React.FC = () => {
             </div>
 
             {/* AVAILABLE ITEMS TRAY OR CHECK BAR */}
-            <div className="rounded-2xl bg-white/95 border border-slate-200 shadow-xs p-3.5">
-              <div className="flex items-center justify-between mb-2">
+            <div className="py-1">
+              <div className="flex items-center justify-between mb-2 px-1">
                 <span className="text-sm font-semibold text-slate-600 flex items-center gap-1.5">
                   <GripHorizontal size={15} />
                   {activeChallenge.entityPlural} ({trayItems.length} left — drag or tap)
@@ -1259,7 +1260,7 @@ export const Page22: React.FC = () => {
               </div>
 
               {trayItems.length > 0 ? (
-                <div className="grid grid-cols-6 gap-2.5">
+                <div className="grid grid-cols-6 gap-3">
                   {trayItems.map((item) => (
                     <div
                       key={item.id}
@@ -1276,7 +1277,7 @@ export const Page22: React.FC = () => {
                           hasMoved: false,
                         });
                       }}
-                      className="rounded-2xl border-2 border-slate-200 hover:border-blue-400 bg-slate-50/70 hover:bg-blue-50/50 py-2 px-2 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing touch-none transition-colors"
+                      className="rounded-2xl border-2 border-slate-200 hover:border-blue-400 bg-white hover:bg-blue-50/70 py-2.5 px-2 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing touch-none transition-colors"
                     >
                       <SortCardGraphic
                         motif={activeChallenge.motif}
@@ -1299,7 +1300,7 @@ export const Page22: React.FC = () => {
                   ))}
                 </div>
               ) : (
-                <div className="flex items-center justify-between gap-3 py-1">
+                <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-white/95 border border-slate-200">
                   {activeWon ? (
                     <div className="inline-flex items-center gap-2 text-base font-semibold text-emerald-700 tabular-nums">
                       <CheckCircle2 size={18} className="shrink-0" />
@@ -1358,14 +1359,14 @@ export const Page22: React.FC = () => {
       {activeDrag && activeDrag.hasMoved && slide === 3 && (() => {
         const item = findItem(activeDrag.itemId);
         if (!item) return null;
-        return (
+        return createPortal(
           <div
             style={{
               left: activeDrag.currentX,
               top: activeDrag.currentY,
               transform: 'translate(-50%, -50%)',
             }}
-            className="fixed z-50 pointer-events-none px-4 py-2 rounded-2xl bg-white border-2 border-blue-500 shadow-xl flex flex-col items-center"
+            className="fixed z-[9999] pointer-events-none px-4 py-2 rounded-2xl bg-white border-2 border-blue-500 shadow-xl flex flex-col items-center"
           >
             <SortCardGraphic
               motif={activeChallenge.motif}
@@ -1378,7 +1379,8 @@ export const Page22: React.FC = () => {
             <span className={`text-sm font-bold tabular-nums ${item.colorClass}`}>
               {item.label}
             </span>
-          </div>
+          </div>,
+          document.body
         );
       })()}
 

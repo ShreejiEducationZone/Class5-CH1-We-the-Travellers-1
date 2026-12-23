@@ -642,7 +642,7 @@ export const Page7: React.FC = () => {
       {slide === 2 && (
         <>
           <div className="flex items-center justify-between gap-3 shrink-0">
-            <QuestionHeader>
+            <QuestionHeader className="flex-1 min-w-0">
               {currentTrain.mode === 'to-words'
                 ? 'Fill in the blanks appropriately — build the number name on the coach.'
                 : 'Fill in the blanks appropriately — use commas as required on the engine.'}
@@ -657,7 +657,7 @@ export const Page7: React.FC = () => {
                     type="button"
                     onClick={() => jumpToTrain(idx)}
                     title={`Row ${t.id}`}
-                    className={`w-7 h-7 rounded-full text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
+                    className={`w-[22px] h-[22px] rounded-full text-[11px] font-semibold tabular-nums flex items-center justify-center transition-colors cursor-pointer ${
                       isCurrent
                         ? 'bg-blue-600 text-white'
                         : isDone
@@ -674,45 +674,58 @@ export const Page7: React.FC = () => {
 
           <div className="flex-1 min-h-0 flex flex-col justify-between gap-2.5">
             <div className="relative flex-1 min-h-[250px] rounded-2xl overflow-hidden border border-sky-200 bg-gradient-to-b from-[#CBEBFF] via-[#E6F5FF] to-[#F4FAFF]">
-              <svg
-                viewBox="0 0 1100 280"
-                preserveAspectRatio="none"
-                className="pointer-events-none absolute inset-0 w-full h-full"
-                aria-hidden="true"
-              >
-                <rect x="0" y="232" width="1100" height="48" fill="#4ADE80" opacity="0.65" />
-                <rect x="0" y="220" width="1100" height="14" fill="#94A3B8" />
-                {Array.from({ length: 34 }).map((_, idx) => (
-                  <rect
-                    key={idx}
-                    x={idx * 34}
-                    y="218"
-                    width="16"
-                    height="10"
-                    rx="2"
-                    fill="#78350F"
-                    opacity="0.82"
-                  />
-                ))}
-                <rect x="0" y="214" width="1100" height="5" fill="#475569" />
-                <rect x="0" y="214" width="1100" height="2" fill="#CBD5E1" />
-                <rect x="26" y="76" width="6" height="142" rx="2" fill="#475569" />
-                <rect x="18" y="82" width="22" height="44" rx="6" fill="#1E293B" />
-                <circle
-                  cx="29"
-                  cy="95"
-                  r="6"
-                  fill={trainStatus === 'wrong' ? '#EF4444' : trainStatus === 'go' ? '#334155' : '#F59E0B'}
-                />
-                <circle
-                  cx="29"
-                  cy="113"
-                  r="6"
-                  fill={trainStatus === 'go' ? '#22C55E' : '#334155'}
-                />
-              </svg>
+              {/* Bottom-anchored track & signal so wheels always sit flush on the rail */}
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[196px]" aria-hidden="true">
+                <div className="absolute inset-x-0 bottom-0 h-[44px] bg-[#4ADE80]/65" />
+                <div className="absolute inset-x-0 bottom-[40px] h-[14px] bg-[#94A3B8]" />
+                <svg
+                  viewBox="0 0 1240 10"
+                  preserveAspectRatio="xMinYMid slice"
+                  className="absolute inset-x-0 bottom-[42px] w-full h-[10px]"
+                >
+                  {Array.from({ length: 38 }).map((_, idx) => (
+                    <rect
+                      key={idx}
+                      x={idx * 34}
+                      y="0"
+                      width="16"
+                      height="10"
+                      rx="2"
+                      fill="#78350F"
+                      opacity="0.82"
+                    />
+                  ))}
+                </svg>
+                <div className="absolute inset-x-0 bottom-[52px] h-[5px] bg-[#475569]">
+                  <div className="h-[2px] w-full bg-[#CBD5E1]" />
+                </div>
 
-              <div className="absolute inset-0 flex items-end justify-center pb-[34px]">
+                {/* Signal Post anchored cleanly at the track */}
+                <div className="absolute left-[22px] bottom-[54px] flex flex-col items-center">
+                  <div className="w-[22px] h-[44px] rounded-[6px] bg-slate-800 flex flex-col items-center justify-center gap-1.5 py-1.5">
+                    <span
+                      className="w-3 h-3 rounded-full"
+                      style={{
+                        backgroundColor:
+                          trainStatus === 'wrong'
+                            ? '#EF4444'
+                            : trainStatus === 'go'
+                            ? '#334155'
+                            : '#F59E0B',
+                      }}
+                    />
+                    <span
+                      className="w-3 h-3 rounded-full"
+                      style={{
+                        backgroundColor: trainStatus === 'go' ? '#22C55E' : '#334155',
+                      }}
+                    />
+                  </div>
+                  <div className="w-[6px] h-[94px] bg-slate-600 rounded-b-[2px] -mt-0.5" />
+                </div>
+              </div>
+
+              <div className="absolute inset-0 flex items-end justify-center pb-[57px]">
                 <motion.div
                   key={currentTrain.id}
                   initial={{ x: 1100 }}
@@ -806,7 +819,7 @@ export const Page7: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="relative h-[26px] flex items-start justify-around px-6 -mt-2">
+                    <div className="relative h-[40px] flex items-start justify-around px-6 -mt-2">
                       <div className="absolute top-1.5 inset-x-2 h-2.5 rounded-full bg-slate-800" />
                       <div className="relative z-10"><TrainWheel spinning={trainPhase === 'departing'} /></div>
                       <div className="relative z-10"><TrainWheel spinning={trainPhase === 'departing'} /></div>
@@ -814,7 +827,7 @@ export const Page7: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="w-[20px] h-[16px] mb-[36px] bg-slate-700 border-y-2 border-slate-900 flex items-center justify-center shrink-0">
+                  <div className="w-[20px] h-[16px] mb-[50px] bg-slate-700 border-y-2 border-slate-900 flex items-center justify-center shrink-0">
                     <div className="w-2.5 h-2.5 rounded-full bg-amber-300 border border-slate-900" />
                   </div>
 
@@ -885,7 +898,7 @@ export const Page7: React.FC = () => {
                       )}
                     </div>
 
-                    <div className="relative h-[26px] flex items-start justify-between px-10 -mt-2">
+                    <div className="relative h-[40px] flex items-start justify-between px-10 -mt-2">
                       <div className="absolute top-1.5 inset-x-3 h-2.5 rounded-full bg-slate-800" />
                       <div className="flex items-center gap-4 relative z-10">
                         <TrainWheel spinning={trainPhase === 'departing'} />

@@ -439,7 +439,7 @@ export const Page12: React.FC = () => {
       {slide === 2 && (
         <>
           <div className="flex items-center justify-between gap-3 shrink-0">
-            <QuestionHeader>{activeQ.questionText}</QuestionHeader>
+            <QuestionHeader className="flex-1 min-w-0">{activeQ.questionText}</QuestionHeader>
             <StepDots
               total={ALL_QUESTIONS.length}
               current={activeIndex}
@@ -448,9 +448,9 @@ export const Page12: React.FC = () => {
             />
           </div>
 
-          <div className="flex-1 min-h-0 flex flex-col justify-between gap-3 bg-white rounded-2xl border border-slate-200 p-4">
-            <div className="relative flex-1 min-h-[260px] rounded-xl overflow-hidden border border-slate-200 bg-slate-50/70">
-              <div className="pointer-events-none absolute top-2.5 inset-x-0 flex justify-center z-10">
+          <div className="flex-1 min-h-0 flex flex-col justify-between gap-2.5">
+            <div className="relative flex-1 min-h-[290px]">
+              <div className="pointer-events-none absolute top-1 inset-x-0 flex justify-center z-10">
                 <span className="px-3.5 py-1 rounded-full bg-white/95 border border-slate-200 text-sm font-medium text-slate-600 tabular-nums">
                   {isCurrentSolved
                     ? `Nearest ${activeQ.unitSingular}: ${fmt(activeQ.answer)}`
@@ -458,16 +458,23 @@ export const Page12: React.FC = () => {
                 </span>
               </div>
 
-              <svg ref={svgRef} viewBox={`0 0 ${HILL_VIEW_W} ${HILL_VIEW_H}`} className="w-full h-full touch-none select-none">
+              <svg ref={svgRef} viewBox={`0 0 ${HILL_VIEW_W} ${HILL_VIEW_H}`} className="w-full h-full touch-none select-none overflow-visible">
                 <defs>
                   <linearGradient id="p12CleanHill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#D1FAE5" />
-                    <stop offset="100%" stopColor="#A7F3D0" />
+                    <stop offset="0%" stopColor="#A7F3D0" stopOpacity="0.95" />
+                    <stop offset="100%" stopColor="#D1FAE5" stopOpacity="0.65" />
                   </linearGradient>
                 </defs>
                 <path d={HILL_FILL_PATH} fill="url(#p12CleanHill)" />
-                <rect x="0" y={HILL_BASE_Y} width={HILL_VIEW_W} height="52" fill="#F1F5F9" />
-                <line x1="0" y1={HILL_BASE_Y} x2={HILL_VIEW_W} y2={HILL_BASE_Y} stroke="#CBD5E1" strokeWidth="1.5" />
+                <line
+                  x1={HILL_LEFT_X - 46}
+                  y1={HILL_BASE_Y}
+                  x2={HILL_LEFT_X + HILL_SPAN_X + 46}
+                  y2={HILL_BASE_Y}
+                  stroke="#94A3B8"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
                 <path d={HILL_ROAD_PATH} fill="none" stroke="#334155" strokeWidth="15" strokeLinecap="round" />
                 <path d={HILL_ROAD_PATH} fill="none" stroke="#F8FAFC" strokeWidth="1.8" strokeDasharray="6 7" strokeLinecap="round" strokeOpacity="0.85" />
 
@@ -623,7 +630,7 @@ export const Page12: React.FC = () => {
                     ? 'bg-emerald-50 border-emerald-500 text-emerald-900 cursor-default'
                     : wrongSide === 'left'
                     ? 'bg-rose-50 border-rose-300 text-rose-800 cursor-pointer'
-                    : 'bg-slate-50 hover:bg-blue-50 border-slate-200 hover:border-blue-300 text-slate-900 cursor-pointer'
+                    : 'bg-white hover:bg-blue-50 border-slate-200 hover:border-blue-300 text-slate-900 cursor-pointer'
                 }`}
               >
                 <ArrowLeft size={18} className="text-blue-600" />
@@ -639,7 +646,7 @@ export const Page12: React.FC = () => {
                     ? 'bg-emerald-50 border-emerald-500 text-emerald-900 cursor-default'
                     : wrongSide === 'right'
                     ? 'bg-rose-50 border-rose-300 text-rose-800 cursor-pointer'
-                    : 'bg-slate-50 hover:bg-emerald-50 border-slate-200 hover:border-emerald-300 text-slate-900 cursor-pointer'
+                    : 'bg-white hover:bg-emerald-50 border-slate-200 hover:border-emerald-300 text-slate-900 cursor-pointer'
                 }`}
               >
                 <span className="text-2xl font-bold tabular-nums">{fmt(activeQ.high)}</span>

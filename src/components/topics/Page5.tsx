@@ -597,23 +597,15 @@ export const Page5: React.FC = () => {
             Represent {formatNumber(currentLevel.target)} ({currentLevel.wordName}) using tokens.
           </QuestionHeader>
 
-          <div className="flex-1 min-h-0 flex flex-col gap-2">
-            <div
-              className={`flex-1 min-h-0 bg-white/95 border-2 rounded-2xl p-4 flex flex-col justify-between gap-3 transition-colors ${
-                isTokenSolved
-                  ? 'border-emerald-400'
-                  : checkStatus === 'wrong'
-                  ? 'border-rose-300'
-                  : 'border-slate-200'
-              }`}
-            >
+          <div className="flex-1 min-h-0 flex flex-col gap-3">
+            <div className="flex-1 min-h-0 flex flex-col justify-between gap-4 py-1">
               {/* 5 Place-Value Reels */}
               <motion.div
                 animate={shakeDisplay ? { x: [0, -7, 7, -5, 5, 0] } : { x: 0 }}
                 transition={{ duration: 0.34 }}
-                className="flex-1 min-h-0 rounded-2xl border border-slate-200 bg-slate-50/75 p-4 flex flex-col justify-between"
+                className="flex-1 min-h-0 flex flex-col justify-center gap-5"
               >
-                <div className="flex items-center justify-center gap-3 pt-1">
+                <div className="flex items-center justify-center gap-3.5">
                   {TOKEN_PLACES.map((place, idx) => {
                     const digit = counts[place.key];
                     const isNonZero = digit > 0;
@@ -621,20 +613,20 @@ export const Page5: React.FC = () => {
 
                     return (
                       <React.Fragment key={place.key}>
-                        <div className="flex-1 max-w-[165px]">
+                        <div className="flex-1 max-w-[185px]">
                           <div
-                            className={`rounded-xl border-2 py-2.5 px-2 text-center transition-colors ${
+                            className={`rounded-2xl border-2 py-3.5 px-3 text-center transition-colors ${
                               isTokenSolved
                                 ? 'bg-white border-emerald-400'
                                 : checkStatus === 'wrong'
-                                ? 'bg-rose-50/70 border-rose-300'
+                                ? 'bg-rose-50/90 border-rose-300'
                                 : isNonZero
                                 ? `${place.reelActiveBg} ${place.reelActiveBorder}`
-                                : 'bg-white border-slate-200'
+                                : 'bg-white/95 border-slate-200'
                             }`}
                           >
                             <div className="text-sm font-bold text-slate-500">{place.short}</div>
-                            <div className="h-14 flex items-center justify-center">
+                            <div className="h-16 flex items-center justify-center">
                               <span
                                 className={`text-5xl font-bold tabular-nums leading-none ${
                                   isTokenSolved
@@ -676,9 +668,9 @@ export const Page5: React.FC = () => {
                 </div>
 
                 {/* Live Addition Equation */}
-                <div className="flex flex-col items-center justify-center text-center py-2">
+                <div className="flex flex-col items-center justify-center text-center py-1">
                   {currentTotal === 0 ? (
-                    <span className="text-lg font-medium text-slate-500">
+                    <span className="text-lg font-medium text-slate-600">
                       Tap token cards below to add tokens, then click Check Number
                     </span>
                   ) : (
@@ -709,13 +701,13 @@ export const Page5: React.FC = () => {
               </motion.div>
 
               {/* Lower Zone: 5 Token Cards */}
-              <div className="flex items-center justify-center gap-3 shrink-0">
+              <div className="flex items-center justify-center gap-3.5 shrink-0">
                 {TOKEN_PLACES.map((token) => {
                   const count = counts[token.key];
                   const isDisabled = isTokenSolved || count >= 9;
 
                   return (
-                    <div key={token.key} className="relative flex-1 max-w-[210px]">
+                    <div key={token.key} className="relative flex-1 max-w-[215px]">
                       <button
                         type="button"
                         disabled={isDisabled}

@@ -338,15 +338,15 @@ export const Page17: React.FC = () => {
           </QuestionHeader>
 
           <div className="flex-1 min-h-0 flex items-center justify-center">
-            <div className="w-full max-w-3xl bg-white rounded-2xl border border-slate-200 p-6 flex flex-col gap-5">
+            <div className="w-full max-w-3xl flex flex-col gap-5">
               <div className="grid grid-cols-2 gap-5">
-                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col items-center">
+                <div className="rounded-2xl bg-white/95 border border-slate-200 p-4 flex flex-col items-center">
                   <span className="text-sm font-semibold text-slate-600 mb-1">Pages in Book</span>
                   <div className="flex items-center gap-4 my-1">
                     <button
                       type="button"
                       onClick={() => setBookPages((p) => Math.max(20, p - 20))}
-                      className="w-9 h-9 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                      className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-200 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
                     >
                       <Minus size={16} />
                     </button>
@@ -356,7 +356,7 @@ export const Page17: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setBookPages((p) => Math.min(300, p + 20))}
-                      className="w-9 h-9 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                      className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-200 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
                     >
                       <Plus size={16} />
                     </button>
@@ -372,13 +372,13 @@ export const Page17: React.FC = () => {
                   />
                 </div>
 
-                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col items-center">
+                <div className="rounded-2xl bg-white/95 border border-slate-200 p-4 flex flex-col items-center">
                   <span className="text-sm font-semibold text-slate-600 mb-1">Words per Page</span>
                   <div className="flex items-center gap-4 my-1">
                     <button
                       type="button"
                       onClick={() => setWordsPerPage((w) => Math.max(10, w - 10))}
-                      className="w-9 h-9 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                      className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-200 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
                     >
                       <Minus size={16} />
                     </button>
@@ -388,7 +388,7 @@ export const Page17: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setWordsPerPage((w) => Math.min(100, w + 10))}
-                      className="w-9 h-9 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                      className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-200 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
                     >
                       <Plus size={16} />
                     </button>
@@ -408,10 +408,10 @@ export const Page17: React.FC = () => {
               <div
                 className={`rounded-2xl border p-5 flex items-center justify-between gap-3 transition-colors ${
                   bookDigits === 5
-                    ? 'bg-indigo-50/70 border-indigo-200'
+                    ? 'bg-indigo-50/90 border-indigo-200'
                     : bookDigits === 4
-                    ? 'bg-emerald-50/80 border-emerald-200'
-                    : 'bg-amber-50/80 border-amber-200'
+                    ? 'bg-emerald-50/90 border-emerald-200'
+                    : 'bg-amber-50/90 border-amber-200'
                 }`}
               >
                 <div className="text-2xl font-bold text-slate-900 tabular-nums">
@@ -453,8 +453,8 @@ export const Page17: React.FC = () => {
           </QuestionHeader>
 
           <div className="flex-1 min-h-0 flex items-center justify-center">
-            <div className="w-full max-w-3xl bg-white rounded-2xl border border-slate-200 p-5 flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div className="w-full max-w-3xl flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-white/95 border border-slate-200">
                 <span className="text-base font-semibold text-slate-800">
                   <strong className="text-blue-600">(a)</strong> Our school has{' '}
                   <strong className="text-blue-700 tabular-nums">{classrooms}</strong> classrooms.
@@ -463,7 +463,7 @@ export const Page17: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setClassrooms((c) => Math.max(5, c - 1))}
-                    className="w-8 h-8 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                    className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
                   >
                     <Minus size={14} />
                   </button>
@@ -471,14 +471,14 @@ export const Page17: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setClassrooms((c) => Math.min(60, c + 1))}
-                    className="w-8 h-8 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                    className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
                   >
                     <Plus size={14} />
                   </button>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-white/95 border border-slate-200">
                 <span className="text-base font-semibold text-slate-800">
                   <strong className="text-indigo-600">(b)</strong> There are{' '}
                   <strong className="text-indigo-700 tabular-nums">{studentsInClass}</strong> students in my class.
@@ -487,7 +487,7 @@ export const Page17: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setStudentsInClass((s) => Math.max(10, s - 1))}
-                    className="w-8 h-8 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                    className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
                   >
                     <Minus size={14} />
                   </button>
@@ -495,14 +495,14 @@ export const Page17: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setStudentsInClass((s) => Math.min(60, s + 1))}
-                    className="w-8 h-8 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                    className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
                   >
                     <Plus size={14} />
                   </button>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-white/95 border border-slate-200">
                 <span className="text-base font-semibold text-slate-800">
                   <strong className="text-emerald-600">(c)</strong> Each student carries{' '}
                   <strong className="text-emerald-700 tabular-nums">{booksPerStudent}</strong> books →{' '}
@@ -512,7 +512,7 @@ export const Page17: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setBooksPerStudent((b) => Math.max(2, b - 1))}
-                    className="w-8 h-8 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                    className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
                   >
                     <Minus size={14} />
                   </button>
@@ -520,7 +520,7 @@ export const Page17: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setBooksPerStudent((b) => Math.min(15, b + 1))}
-                    className="w-8 h-8 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                    className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
                   >
                     <Plus size={14} />
                   </button>
@@ -528,7 +528,7 @@ export const Page17: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-2 gap-3 pt-1">
-                <div className="rounded-xl bg-blue-50/70 border border-blue-200 p-4">
+                <div className="rounded-2xl bg-blue-50/90 border border-blue-200 p-4">
                   <div className="flex items-center justify-between mb-1">
                     <span className="text-sm font-bold text-blue-700">Books in Whole School</span>
                     <span className="text-sm font-bold px-2.5 py-0.5 rounded-full bg-white text-blue-700 border border-blue-200">
@@ -543,7 +543,7 @@ export const Page17: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-4">
+                <div className="rounded-2xl bg-emerald-50/90 border border-emerald-200 p-4">
                   <div className="flex items-center justify-between mb-1">
                     <span className="text-sm font-bold text-emerald-700">Pages in Our Classroom</span>
                     <span className="text-sm font-bold px-2.5 py-0.5 rounded-full bg-white text-emerald-700 border border-emerald-200">

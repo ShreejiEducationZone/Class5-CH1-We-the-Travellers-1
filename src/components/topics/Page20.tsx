@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   ArrowLeftRight,
@@ -633,8 +634,8 @@ export const Page20: React.FC = () => {
                     animate={{ opacity: 1 }}
                     className="flex flex-col items-center gap-3.5"
                   >
-                    <div className="flex items-center justify-center gap-3 bg-white rounded-2xl border border-slate-200 px-6 py-4">
-                      <div className="px-4 py-2 rounded-xl bg-blue-50 border border-blue-200 text-center">
+                    <div className="flex items-center justify-center gap-3.5 py-2">
+                      <div className="px-5 py-2.5 rounded-xl bg-blue-50/95 border border-blue-200 text-center">
                         <div className="text-sm font-semibold text-blue-600">Bigger</div>
                         <div className="text-3xl font-bold text-slate-900 tabular-nums">
                           {currentPlayStep.big}
@@ -778,17 +779,18 @@ export const Page20: React.FC = () => {
             </div>
           </div>
 
-          {activeDrag && activeDrag.hasMoved && (
+          {activeDrag && activeDrag.hasMoved && createPortal(
             <div
               style={{
                 left: activeDrag.currentX,
                 top: activeDrag.currentY,
                 transform: 'translate(-50%, -50%)',
               }}
-              className="fixed z-50 pointer-events-none w-12 h-12 rounded-2xl bg-blue-600 border-2 border-blue-700 text-white text-2xl font-bold flex items-center justify-center shadow-lg tabular-nums"
+              className="fixed z-[9999] pointer-events-none w-12 h-12 rounded-2xl bg-blue-600 border-2 border-blue-700 text-white text-2xl font-bold flex items-center justify-center shadow-lg tabular-nums"
             >
               {activeDrag.digit}
-            </div>
+            </div>,
+            document.body
           )}
         </>
       )}

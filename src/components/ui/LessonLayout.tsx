@@ -178,10 +178,12 @@ export const QuestionHeader: React.FC<QuestionHeaderProps> = ({
   className = '',
 }) => (
   <h2
-    className={`leading-snug text-balance shrink-0 ${
+    className={`leading-snug text-balance ${
       centered
-        ? 'text-[27px] font-bold text-slate-900 text-center max-w-3xl'
-        : 'text-[24px] font-semibold text-slate-900'
+        ? 'shrink-0 text-[27px] font-bold text-slate-900 text-center max-w-3xl'
+        : className.includes('flex-1')
+        ? 'min-w-0 text-[24px] font-semibold text-slate-900'
+        : 'shrink-0 text-[24px] font-semibold text-slate-900'
     } ${className}`}
   >
     {children}
@@ -199,26 +201,24 @@ export interface OpenIntroCanvasProps {
 export const OpenIntroCanvas: React.FC<OpenIntroCanvasProps> = ({
   title,
   description,
-  visual,
   mascotMood = 'wave',
   badgeText,
 }) => (
-  <div className="flex-1 min-h-0 flex items-center justify-center px-6">
-    <div className="max-w-4xl w-full flex flex-col md:flex-row items-center justify-center gap-10">
-      <div className="flex items-center justify-center gap-4 shrink-0">
-        <Mascot3D mood={mascotMood} width={210} height={224} />
-        {visual && <div className="shrink-0">{visual}</div>}
+  <div className="flex-1 min-h-0 flex items-center justify-center px-8">
+    <div className="max-w-4xl w-full flex flex-col md:flex-row items-center justify-center gap-12">
+      <div className="flex items-center justify-center shrink-0">
+        <Mascot3D mood={mascotMood} width={240} height={256} />
       </div>
-      <div className="flex-1 text-center md:text-left max-w-xl">
+      <div className="flex-1 text-center md:text-left max-w-2xl">
         {badgeText && (
           <div className="inline-flex items-center px-3.5 py-1 rounded-full bg-white/85 border border-slate-200/90 text-sm font-semibold text-blue-700 mb-3">
             {badgeText}
           </div>
         )}
-        <h1 className="text-[42px] font-bold text-slate-900 tracking-tight leading-tight mb-3 text-balance tabular-nums">
+        <h1 className="text-[44px] font-bold text-slate-900 tracking-tight leading-tight mb-4 text-balance tabular-nums">
           {title}
         </h1>
-        <p className="text-xl text-slate-600 leading-relaxed tabular-nums">
+        <p className="text-2xl text-slate-600 leading-relaxed tabular-nums">
           {description}
         </p>
       </div>

@@ -692,40 +692,40 @@ export const Page23: React.FC = () => {
             Example (a): 983 = 90 Tens + 83 Ones (900 + 83)
           </div>
 
-          <div className="w-full max-w-3xl rounded-3xl bg-white/95 border border-slate-200 shadow-xs p-6">
-            <div className="flex items-center justify-between text-sm font-semibold text-slate-600 mb-3">
+          <div className="w-full max-w-3xl flex flex-col items-center gap-4 py-2">
+            <div className="w-full flex items-center justify-between text-sm font-semibold text-slate-600 px-2">
               <span>Tap the highlighted ? box</span>
               <span className="tabular-nums text-indigo-600">
                 Live Sum: {fmt(q8CurrentSum)} / {fmt(currentQ8.total)}
               </span>
             </div>
 
-              <div className="flex flex-wrap items-center justify-center gap-2 text-xl font-bold text-slate-900">
-                <span className="text-blue-600 tabular-nums">{fmt(currentQ8.total)} =</span>
-                {currentQ8.segments.map((seg, i) =>
-                  seg.text ? (
-                    <span key={i} className="tabular-nums">
-                      {seg.text}
-                    </span>
-                  ) : (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => setQ8ActiveBlank(seg.blankIndex!)}
-                      className={`min-w-[68px] h-11 px-3 rounded-xl border-2 font-bold tabular-nums transition-colors cursor-pointer ${
-                        q8Values[seg.blankIndex!] !== undefined
-                          ? 'bg-emerald-50 border-emerald-500 text-emerald-800'
-                          : q8ActiveBlank === seg.blankIndex!
-                          ? 'bg-amber-50 border-amber-500 ring-2 ring-amber-200 text-amber-700'
-                          : 'bg-slate-50 border-dashed border-slate-300 text-slate-400'
-                      }`}
-                    >
-                      {q8Values[seg.blankIndex!] !== undefined ? q8Values[seg.blankIndex!] : '?'}
-                    </button>
-                  )
-                )}
-              </div>
+            <div className="flex flex-wrap items-center justify-center gap-2 text-2xl font-bold text-slate-900">
+              <span className="text-blue-600 tabular-nums">{fmt(currentQ8.total)} =</span>
+              {currentQ8.segments.map((seg, i) =>
+                seg.text ? (
+                  <span key={i} className="tabular-nums">
+                    {seg.text}
+                  </span>
+                ) : (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setQ8ActiveBlank(seg.blankIndex!)}
+                    className={`min-w-[74px] h-12 px-3.5 rounded-xl border-2 font-bold tabular-nums transition-colors cursor-pointer ${
+                      q8Values[seg.blankIndex!] !== undefined
+                        ? 'bg-emerald-50 border-emerald-500 text-emerald-800'
+                        : q8ActiveBlank === seg.blankIndex!
+                        ? 'bg-amber-50 border-amber-500 ring-2 ring-amber-200 text-amber-700'
+                        : 'bg-white border-dashed border-slate-300 text-slate-400'
+                    }`}
+                  >
+                    {q8Values[seg.blankIndex!] !== undefined ? q8Values[seg.blankIndex!] : '?'}
+                  </button>
+                )
+              )}
             </div>
+          </div>
 
             {!q8Solved ? (
               <div className="flex flex-col items-center gap-2.5">

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { ArrowRight, GripHorizontal, Flag, X } from 'lucide-react';
 import { useMascot } from '../../context/MascotContext';
@@ -530,7 +531,7 @@ export const Page6: React.FC = () => {
       {slide === 2 && (
         <>
           <div className="flex items-center justify-between gap-4 shrink-0">
-            <QuestionHeader>
+            <QuestionHeader className="flex-1 min-w-0">
               Observe the pattern and complete the sequence — Pattern ({currentLevel.letter}).
             </QuestionHeader>
             <div className="flex items-center gap-1 shrink-0">
@@ -557,82 +558,82 @@ export const Page6: React.FC = () => {
           </div>
 
           <div className="flex-1 min-h-0 flex flex-col justify-between gap-3">
-            {/* Suspension Bridge Scene (1200 x 300 viewBox) */}
-            <div className="relative flex-1 min-h-[270px] rounded-2xl overflow-hidden border border-sky-200 bg-gradient-to-b from-[#CBEBFF] via-[#E6F5FF] to-[#7DD3FC]">
-              <svg
-                viewBox="0 0 1200 300"
-                preserveAspectRatio="none"
-                className="pointer-events-none absolute inset-0 w-full h-full"
-                aria-hidden="true"
-              >
-                {/* Suspension Towers */}
-                <rect x="88" y="46" width="14" height="156" rx="4" fill="#78350F" />
-                <rect x="1098" y="46" width="14" height="156" rx="4" fill="#78350F" />
-
-                {/* Cables */}
-                <path d="M 95 56 Q 600 144 1105 56" fill="none" stroke="#92400E" strokeWidth="3.5" opacity="0.72" />
-                {plankCenters.map((cx, i) => {
-                  const t = (cx - 95) / (1105 - 95);
-                  const cableY = 56 + 176 * t * (1 - t);
-                  return (
-                    <line
-                      key={i}
-                      x1={cx}
-                      y1={cableY}
-                      x2={cx}
-                      y2={156}
-                      stroke="#92400E"
-                      strokeWidth="1.5"
-                      strokeOpacity="0.34"
-                    />
-                  );
-                })}
-
-                {/* Deck Beam */}
-                <rect x="94" y="206" width="1012" height="14" rx="5" fill="#78350F" />
-                <rect x="94" y="206" width="1012" height="4" rx="2" fill="#B45309" opacity="0.85" />
-
-                {/* Water */}
-                <rect x="0" y="244" width="1200" height="56" fill="#38BDF8" opacity="0.45" />
-
-                {/* Cliffs */}
-                <path d="M 0 172 L 96 172 Q 108 172 108 190 L 108 300 L 0 300 Z" fill="#8B5324" />
-                <path d="M 0 172 L 96 172 Q 108 172 108 190 L 108 208 L 0 208 Z" fill="#22C55E" />
-                <path d="M 1104 172 L 1200 172 L 1200 300 L 1092 300 L 1092 190 Q 1092 172 1104 172 Z" fill="#8B5324" />
-                <path d="M 1104 172 L 1200 172 L 1200 208 L 1092 208 L 1092 190 Q 1092 172 1104 172 Z" fill="#22C55E" />
-              </svg>
-
-              {/* Goal Flag */}
-              <div className="pointer-events-none absolute right-4 top-[118px] z-10 flex flex-col items-center">
-                <div
-                  className={`w-8 h-8 rounded-lg border-2 flex items-center justify-center ${
-                    walkState === 'crossed'
-                      ? 'bg-amber-300 border-amber-500 text-amber-950'
-                      : 'bg-white border-emerald-500 text-emerald-700'
-                  }`}
+            {/* Suspension Bridge Scene (1200 x 300 unified coordinate space) */}
+            <div className="relative flex-1 min-h-[300px] rounded-2xl overflow-hidden border border-sky-200 bg-gradient-to-b from-[#CBEBFF] via-[#E6F5FF] to-[#7DD3FC] flex items-end justify-center">
+              <div className="relative w-[1200px] h-[300px] shrink-0">
+                <svg
+                  viewBox="0 0 1200 300"
+                  className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
+                  aria-hidden="true"
                 >
-                  <Flag size={15} />
+                  {/* Suspension Towers */}
+                  <rect x="88" y="46" width="14" height="156" rx="4" fill="#78350F" />
+                  <rect x="1098" y="46" width="14" height="156" rx="4" fill="#78350F" />
+
+                  {/* Cables */}
+                  <path d="M 95 56 Q 600 144 1105 56" fill="none" stroke="#92400E" strokeWidth="3.5" opacity="0.72" />
+                  {plankCenters.map((cx, i) => {
+                    const t = (cx - 95) / (1105 - 95);
+                    const cableY = 56 + 176 * t * (1 - t);
+                    return (
+                      <line
+                        key={i}
+                        x1={cx}
+                        y1={cableY}
+                        x2={cx}
+                        y2={156}
+                        stroke="#92400E"
+                        strokeWidth="1.5"
+                        strokeOpacity="0.34"
+                      />
+                    );
+                  })}
+
+                  {/* Deck Beam */}
+                  <rect x="94" y="206" width="1012" height="14" rx="5" fill="#78350F" />
+                  <rect x="94" y="206" width="1012" height="4" rx="2" fill="#B45309" opacity="0.85" />
+
+                  {/* Water (extended horizontally to cover wide sky edges) */}
+                  <rect x="-40" y="244" width="1280" height="60" fill="#38BDF8" opacity="0.45" />
+
+                  {/* Cliffs (extended horizontally to cover wide sky edges) */}
+                  <path d="M -40 172 L 96 172 Q 108 172 108 190 L 108 304 L -40 304 Z" fill="#8B5324" />
+                  <path d="M -40 172 L 96 172 Q 108 172 108 190 L 108 208 L -40 208 Z" fill="#22C55E" />
+                  <path d="M 1104 172 L 1240 172 L 1240 304 L 1092 304 L 1092 190 Q 1092 172 1104 172 Z" fill="#8B5324" />
+                  <path d="M 1104 172 L 1240 172 L 1240 208 L 1092 208 L 1092 190 Q 1092 172 1104 172 Z" fill="#22C55E" />
+                </svg>
+
+                {/* Goal Flag */}
+                <div className="pointer-events-none absolute right-4 top-[118px] z-10 flex flex-col items-center">
+                  <div
+                    className={`w-8 h-8 rounded-lg border-2 flex items-center justify-center ${
+                      walkState === 'crossed'
+                        ? 'bg-amber-300 border-amber-500 text-amber-950'
+                        : 'bg-white border-emerald-500 text-emerald-700'
+                    }`}
+                  >
+                    <Flag size={15} />
+                  </div>
+                  <div className="w-1 h-5 bg-emerald-800 rounded-b-sm" />
                 </div>
-                <div className="w-1 h-5 bg-emerald-800 rounded-b-sm" />
-              </div>
 
-              {/* Animated Sezy */}
-              <motion.div
-                animate={{
-                  x: sezyX,
-                  y: walkState === 'crossing' ? [-10, -24, -10] : sezyStep >= 0 && sezyStep < slotCount ? -10 : 0,
-                }}
-                transition={{ x: { type: 'spring', stiffness: 220, damping: 24 }, y: { duration: 0.2 } }}
-                className="pointer-events-none absolute top-[102px] left-0 z-20"
-              >
-                <Mascot3D mood={sezyMood} width={SEZY_WIDTH} height={70} />
-              </motion.div>
+                {/* Animated Sezy */}
+                <motion.div
+                  animate={{
+                    x: sezyX,
+                    y: walkState === 'crossing' ? [-10, -24, -10] : sezyStep >= 0 && sezyStep < slotCount ? -10 : 0,
+                  }}
+                  transition={{ x: { type: 'spring', stiffness: 220, damping: 24 }, y: { duration: 0.2 } }}
+                  className="pointer-events-none absolute top-[102px] left-0 z-20"
+                >
+                  <Mascot3D mood={sezyMood} width={SEZY_WIDTH} height={70} />
+                </motion.div>
 
-              {/* Planks Row */}
-              <div
-                style={{ left: DECK_LEFT, width: DECK_WIDTH }}
-                className="absolute top-[154px] z-20 flex items-center justify-between"
-              >
+                {/* Planks Row */}
+                <div
+                  style={{ left: DECK_LEFT, width: DECK_WIDTH }}
+                  className="absolute top-[152px] z-20 flex items-center justify-between"
+                >
                 {currentLevel.slots.map((slot, idx) => {
                   const isFixed = slot.fixedValue !== null;
                   const placedVal = placed[slot.index];
@@ -721,6 +722,7 @@ export const Page6: React.FC = () => {
                   );
                 })}
               </div>
+              </div>
             </div>
 
             {/* Number Plank Tray */}
@@ -780,7 +782,7 @@ export const Page6: React.FC = () => {
         onPrevious={onPrevious}
       />
 
-      {activeDrag && activeDrag.hasMoved && (
+      {activeDrag && activeDrag.hasMoved && createPortal(
         <div
           style={{
             position: 'fixed',
@@ -793,7 +795,8 @@ export const Page6: React.FC = () => {
         >
           <GripHorizontal size={14} className="text-blue-400" />
           <span>{formatNumber(activeDrag.value)}</span>
-        </div>
+        </div>,
+        document.body
       )}
     </LessonStage>
   );

@@ -318,7 +318,7 @@ export const Page19: React.FC = () => {
           )}
         </div>
 
-        <div className="w-40 py-2 px-4 rounded-xl bg-slate-50 border border-slate-200 text-center shrink-0">
+        <div className="w-44 py-2 px-4 rounded-xl bg-white/95 border border-slate-200 text-center shrink-0">
           <div className="text-sm font-semibold text-slate-600">Pile {key}</div>
           <div className="text-lg font-bold text-slate-900 tabular-nums">
             {count} pebble{count === 1 ? '' : 's'}
@@ -400,7 +400,7 @@ export const Page19: React.FC = () => {
       {slide === 2 && (
         <>
           <div className="flex items-center justify-between gap-3 shrink-0">
-            <QuestionHeader>
+            <QuestionHeader className="flex-1 min-w-0">
               2. Pick any number of pebbles from ONE pile. Whoever takes the last pebble wins!
             </QuestionHeader>
 
@@ -466,18 +466,18 @@ export const Page19: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex-1 min-h-0 rounded-2xl bg-white border border-slate-200 px-8 py-4 grid grid-cols-[1fr_250px_1fr] gap-6 items-center">
+          <div className="flex-1 min-h-0 px-8 py-2 grid grid-cols-[1fr_270px_1fr] gap-6 items-center">
             {renderPile('A', piles.A)}
 
             <div className="flex flex-col items-center justify-center text-center">
-              <Mascot3D mood={mascotMood} width={120} height={128} />
+              <Mascot3D mood={mascotMood} width={144} height={152} />
               <div
                 className={`mt-3 px-4 py-2.5 rounded-xl border text-base font-semibold leading-snug ${
                   winner === 'you' || winner === 'mira'
                     ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
                     : winner === 'sezy'
                     ? 'bg-amber-50 border-amber-200 text-amber-900'
-                    : 'bg-slate-50 border-slate-200 text-slate-700'
+                    : 'bg-white/95 border-slate-200 text-slate-700'
                 }`}
               >
                 {statusMsg}
@@ -505,14 +505,14 @@ export const Page19: React.FC = () => {
           </QuestionHeader>
 
           <div className="flex-1 min-h-0 flex items-center justify-center">
-            <div className="w-full max-w-3xl bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-              <div className="p-4 rounded-xl bg-blue-50/70 border border-blue-200 text-slate-800 text-base">
+            <div className="w-full max-w-3xl space-y-4">
+              <div className="p-4 rounded-xl bg-blue-50/90 border border-blue-200 text-slate-800 text-base">
                 <strong className="text-blue-800">1. Equal Start:</strong> Both Pile A and Pile B start with the exact same number of pebbles (like 7 and 7).
               </div>
-              <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 text-slate-800 text-base">
+              <div className="p-4 rounded-xl bg-amber-50/90 border border-amber-200 text-slate-800 text-base">
                 <strong className="text-amber-800">2. Copy Every Move:</strong> If you play <strong>second</strong>, copy the first player&apos;s exact move on the <strong>other pile</strong>.
               </div>
-              <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-950 text-base">
+              <div className="p-4 rounded-xl bg-emerald-50/90 border border-emerald-200 text-emerald-950 text-base">
                 <strong>3. Guaranteed Win:</strong> Every time they take from one pile, you match it on the other — so you will always take the very last pebble!
               </div>
             </div>

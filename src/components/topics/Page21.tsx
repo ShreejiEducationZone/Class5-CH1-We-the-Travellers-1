@@ -450,7 +450,7 @@ export const Page21: React.FC = () => {
       {slide === 3 && (
         <>
           <div className="flex items-center justify-between gap-3 shrink-0">
-            <QuestionHeader>
+            <QuestionHeader className="flex-1 min-w-0">
               Choose any 2 digits whose difference is{' '}
               <span className="text-blue-600 tabular-nums">{currentExtend.targetDiff}</span> (9 × {currentExtend.targetDiff} ={' '}
               {9 * currentExtend.targetDiff}).

@@ -378,7 +378,7 @@ export const Page11: React.FC = () => {
       {slide === 2 && (
         <>
           <div className="flex items-center justify-between gap-3 shrink-0">
-            <QuestionHeader>{currentRound.questionText}</QuestionHeader>
+            <QuestionHeader className="flex-1 min-w-0">{currentRound.questionText}</QuestionHeader>
             <div className="flex flex-wrap items-center gap-1 max-w-[420px] justify-end shrink-0">
               {CARROT_ROUNDS.map((round, idx) => {
                 const isActive = idx === roundIdx;
@@ -404,13 +404,11 @@ export const Page11: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex-1 min-h-0 flex flex-col justify-between gap-2.5">
+          <div className="flex-1 min-h-0 flex flex-col justify-between gap-3">
             {/* Number Line + Carrots + Animated Sezy */}
-            <div className="relative flex-1 min-h-[265px] rounded-2xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center">
-              <div className="relative w-[992px] h-[270px] shrink-0">
-                <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 992 270">
-                  <rect x="0" y={LINE_Y + 4} width="992" height={270 - (LINE_Y + 4)} fill="#F8FAFC" />
-
+            <div className="relative flex-1 min-h-[285px] overflow-visible flex items-center justify-center">
+              <div className="relative w-[992px] h-[270px] shrink-0 scale-[1.14] origin-center">
+                <svg className="absolute inset-0 w-full h-full pointer-events-none overflow-visible" viewBox="0 0 992 270">
                   {hopTrail.map((hop) => {
                     const x1 = numToX(hop.from);
                     const x2 = numToX(hop.to);
@@ -529,7 +527,7 @@ export const Page11: React.FC = () => {
                   className={`absolute z-20 w-[72px] h-[66px] rounded-2xl flex items-center justify-center transition-colors ${
                     status === 'jumping' || status === 'won'
                       ? 'cursor-default'
-                      : 'cursor-pointer hover:bg-slate-100/80'
+                      : 'cursor-pointer hover:bg-white/70'
                   }`}
                 >
                   <CarrotIcon size={46} eaten={status === 'won' && currentRound.correctSide === 'left'} />
@@ -544,7 +542,7 @@ export const Page11: React.FC = () => {
                   className={`absolute z-20 w-[72px] h-[66px] rounded-2xl flex items-center justify-center transition-colors ${
                     status === 'jumping' || status === 'won'
                       ? 'cursor-default'
-                      : 'cursor-pointer hover:bg-slate-100/80'
+                      : 'cursor-pointer hover:bg-white/70'
                   }`}
                 >
                   <CarrotIcon size={46} eaten={status === 'won' && currentRound.correctSide === 'right'} />
@@ -586,7 +584,7 @@ export const Page11: React.FC = () => {
             </div>
 
             {/* Choice Buttons or NCERT Fill-in-the-Blank Sentence */}
-            <div className="shrink-0 rounded-2xl border border-slate-200 bg-white/95 px-6 py-3 flex items-center justify-between gap-4 min-h-[70px]">
+            <div className="shrink-0 px-4 py-2 flex items-center justify-between gap-4 min-h-[68px]">
               {status !== 'won' ? (
                 <>
                   <span className="text-base font-semibold text-slate-700 tabular-nums">
@@ -600,7 +598,7 @@ export const Page11: React.FC = () => {
                       className={`px-6 py-2.5 rounded-xl border-2 text-base font-bold tabular-nums transition-colors cursor-pointer ${
                         pickedSide === 'left' && status === 'wrong'
                           ? 'bg-rose-50 border-rose-300 text-rose-700'
-                          : 'bg-slate-50 hover:bg-blue-50 border-slate-300 hover:border-blue-400 text-slate-900'
+                          : 'bg-white hover:bg-blue-50 border-slate-300 hover:border-blue-400 text-slate-900'
                       }`}
                     >
                       Go to {fmt(currentRound.leftVal)}
@@ -612,7 +610,7 @@ export const Page11: React.FC = () => {
                       className={`px-6 py-2.5 rounded-xl border-2 text-base font-bold tabular-nums transition-colors cursor-pointer ${
                         pickedSide === 'right' && status === 'wrong'
                           ? 'bg-rose-50 border-rose-300 text-rose-700'
-                          : 'bg-slate-50 hover:bg-emerald-50 border-slate-300 hover:border-emerald-400 text-slate-900'
+                          : 'bg-white hover:bg-emerald-50 border-slate-300 hover:border-emerald-400 text-slate-900'
                       }`}
                     >
                       Go to {fmt(currentRound.rightVal)}

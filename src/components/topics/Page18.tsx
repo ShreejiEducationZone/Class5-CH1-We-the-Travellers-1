@@ -445,7 +445,7 @@ export const Page18: React.FC = () => {
       {slide === 2 && (
         <>
           <div className="flex items-center justify-between gap-3 shrink-0">
-            <QuestionHeader>
+            <QuestionHeader className="flex-1 min-w-0">
               1. Carry Lion, Sheep &amp; Grass across 1 at a time — don&apos;t leave{' '}
               <span className="text-rose-700">Lion + Sheep</span> or{' '}
               <span className="text-rose-700">Sheep + Grass</span> alone!
@@ -477,62 +477,7 @@ export const Page18: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex-1 min-h-0 relative rounded-2xl overflow-hidden border border-sky-300 bg-gradient-to-b from-sky-200 via-sky-100 to-cyan-100">
-            <svg viewBox="0 0 1120 420" preserveAspectRatio="none" className="absolute inset-0 w-full h-full pointer-events-none">
-              <defs>
-                <linearGradient id="p18WaterClean" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#38BDF8" />
-                  <stop offset="55%" stopColor="#0284C7" />
-                  <stop offset="100%" stopColor="#0369A1" />
-                </linearGradient>
-                <linearGradient id="p18MountainClean" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#2DD4BF" />
-                  <stop offset="100%" stopColor="#0F766E" />
-                </linearGradient>
-              </defs>
-
-              <g fill="#FFFFFF" fillOpacity="0.88">
-                <ellipse cx="190" cy="68" rx="58" ry="18" />
-                <ellipse cx="220" cy="56" rx="38" ry="20" />
-                <ellipse cx="890" cy="74" rx="64" ry="18" />
-                <ellipse cx="858" cy="60" rx="40" ry="20" />
-              </g>
-
-              <path d="M 90 250 L 270 130 L 405 220 L 560 95 L 750 250 Z" fill="url(#p18MountainClean)" fillOpacity="0.82" />
-              <path d="M 440 250 L 640 120 L 860 250 Z" fill="#14B8A6" fillOpacity="0.65" />
-              <path d="M 0 250 Q 180 195 360 235 T 800 230 T 1120 215 L 1120 260 L 0 260 Z" fill="#99F6E4" fillOpacity="0.55" />
-
-              <rect x="0" y="246" width="1120" height="174" fill="url(#p18WaterClean)" />
-
-              {[
-                [310, 282, 80],
-                [500, 312, 100],
-                [710, 288, 75],
-                [380, 355, 95],
-                [640, 368, 105],
-              ].map(([wx, wy, ww], i) => (
-                <motion.line
-                  key={i}
-                  x1={wx}
-                  y1={wy}
-                  x2={wx + ww}
-                  y2={wy}
-                  stroke="#E0F2FE"
-                  strokeOpacity="0.48"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  animate={{ x: [-12, 12, -12] }}
-                  transition={{ duration: 3.5 + i * 0.4, repeat: Infinity, ease: 'easeInOut' }}
-                />
-              ))}
-
-              <path d="M 0 238 L 254 246 C 270 248 270 266 248 272 L 204 420 L 0 420 Z" fill="#D97706" />
-              <path d="M 0 234 L 245 244 C 260 246 256 260 236 262 L 0 262 Z" fill="#4ADE80" />
-
-              <path d="M 1120 238 L 866 246 C 850 248 850 266 872 272 L 916 420 L 1120 420 Z" fill="#D97706" />
-              <path d="M 1120 234 L 875 244 C 860 246 864 260 884 262 L 1120 262 Z" fill="#4ADE80" />
-            </svg>
-
+          <div className="flex-1 min-h-0 relative rounded-2xl overflow-hidden border border-sky-300 bg-gradient-to-b from-sky-200 via-sky-100 to-cyan-100 flex items-end justify-center">
             {/* Trips pill + Row action button inside top-center of river scene */}
             <div className="absolute top-3 inset-x-0 flex items-center justify-center gap-3 z-30">
               <span className="px-4 py-1.5 rounded-full bg-white/90 border border-sky-200 text-sm font-bold text-slate-800 tabular-nums">
@@ -549,6 +494,62 @@ export const Page18: React.FC = () => {
                 {game.boatSide === 'left' && <ArrowRight size={15} />}
               </button>
             </div>
+
+            <div className="relative w-[1120px] h-[420px] shrink-0">
+              <svg viewBox="0 0 1120 420" className="absolute inset-0 w-full h-full pointer-events-none overflow-visible">
+                <defs>
+                  <linearGradient id="p18WaterClean" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#38BDF8" />
+                    <stop offset="55%" stopColor="#0284C7" />
+                    <stop offset="100%" stopColor="#0369A1" />
+                  </linearGradient>
+                  <linearGradient id="p18MountainClean" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#2DD4BF" />
+                    <stop offset="100%" stopColor="#0F766E" />
+                  </linearGradient>
+                </defs>
+
+                <g fill="#FFFFFF" fillOpacity="0.88">
+                  <ellipse cx="190" cy="68" rx="58" ry="18" />
+                  <ellipse cx="220" cy="56" rx="38" ry="20" />
+                  <ellipse cx="890" cy="74" rx="64" ry="18" />
+                  <ellipse cx="858" cy="60" rx="40" ry="20" />
+                </g>
+
+                <path d="M 90 250 L 270 130 L 405 220 L 560 95 L 750 250 Z" fill="url(#p18MountainClean)" fillOpacity="0.82" />
+                <path d="M 440 250 L 640 120 L 860 250 Z" fill="#14B8A6" fillOpacity="0.65" />
+                <path d="M -100 250 Q 180 195 360 235 T 800 230 T 1220 215 L 1220 260 L -100 260 Z" fill="#99F6E4" fillOpacity="0.55" />
+
+                <rect x="-100" y="246" width="1320" height="180" fill="url(#p18WaterClean)" />
+
+                {[
+                  [310, 282, 80],
+                  [500, 312, 100],
+                  [710, 288, 75],
+                  [380, 355, 95],
+                  [640, 368, 105],
+                ].map(([wx, wy, ww], i) => (
+                  <motion.line
+                    key={i}
+                    x1={wx}
+                    y1={wy}
+                    x2={wx + ww}
+                    y2={wy}
+                    stroke="#E0F2FE"
+                    strokeOpacity="0.48"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    animate={{ x: [-12, 12, -12] }}
+                    transition={{ duration: 3.5 + i * 0.4, repeat: Infinity, ease: 'easeInOut' }}
+                  />
+                ))}
+
+                <path d="M -100 238 L 254 246 C 270 248 270 266 248 272 L 204 426 L -100 426 Z" fill="#D97706" />
+                <path d="M -100 234 L 245 244 C 260 246 256 260 236 262 L -100 262 Z" fill="#4ADE80" />
+
+                <path d="M 1220 238 L 866 246 C 850 248 850 266 872 272 L 916 426 L 1220 426 Z" fill="#D97706" />
+                <path d="M 1220 234 L 875 244 C 860 246 864 260 884 262 L 1220 262 Z" fill="#4ADE80" />
+              </svg>
 
             {/* LEFT SHORE CHARACTERS */}
             <div className="absolute left-4 top-[148px] w-[240px] flex items-end justify-start gap-2 z-20">
@@ -651,6 +652,7 @@ export const Page18: React.FC = () => {
                 </motion.g>
               </svg>
             </motion.div>
+            </div>
 
             {/* HAZARD OVERLAY */}
             <AnimatePresence>

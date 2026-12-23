@@ -736,7 +736,7 @@ export const Page15: React.FC = () => {
       {slide === 2 && (
         <>
           <div className="flex items-center justify-between gap-3 shrink-0">
-            <QuestionHeader>
+            <QuestionHeader className="flex-1 min-w-0">
               In an hour, a person can generally travel ({currentItem.letter}){' '}
               <span className="text-blue-600 tabular-nums">{currentItem.distance}</span>{' '}
               {currentItem.mode}.

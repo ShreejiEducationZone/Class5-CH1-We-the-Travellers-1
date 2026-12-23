@@ -879,7 +879,7 @@ export const Page4: React.FC = () => {
 
           <div className="flex-1 min-h-0 flex flex-row gap-5">
             {/* Left: Place Value Table */}
-            <div className="flex-1 bg-white/95 border border-slate-200 rounded-2xl p-4 flex flex-col justify-between overflow-hidden">
+            <div className="flex-1 flex flex-col justify-between overflow-hidden">
               <div>
                 <svg viewBox="0 0 600 44" className="w-full h-[40px] overflow-visible" aria-hidden="true">
                   {[
@@ -925,7 +925,7 @@ export const Page4: React.FC = () => {
                   })}
                 </svg>
 
-                <div className="border border-slate-300 rounded-xl overflow-hidden">
+                <div className="bg-white/95 border border-slate-300 rounded-2xl overflow-hidden">
                   <div className="grid grid-cols-5 bg-slate-50 border-b border-slate-300">
                     {[
                       { short: 'TTh', sub: 'Ten Thousand' },
@@ -938,7 +938,7 @@ export const Page4: React.FC = () => {
                       return (
                         <div
                           key={col.short}
-                          className={`py-2 px-2 text-center ${
+                          className={`py-2.5 px-2 text-center ${
                             idx < 4 ? 'border-r border-slate-300' : ''
                           } ${
                             idx === 0 && unlockedLevel === 4
@@ -969,17 +969,17 @@ export const Page4: React.FC = () => {
                         } ${
                           isSelected
                             ? rowIdx === 4
-                              ? 'bg-purple-50/70'
-                              : 'bg-blue-50/70'
+                              ? 'bg-purple-50/80'
+                              : 'bg-blue-50/80'
                             : isUnlocked
                             ? 'bg-white hover:bg-slate-50 cursor-pointer'
-                            : 'bg-slate-50/40 cursor-default'
+                            : 'bg-slate-50/50 cursor-default'
                         }`}
                       >
                         {row.digits.map((digit, colIdx) => (
                           <div
                             key={colIdx}
-                            className={`h-[50px] flex items-center justify-center text-2xl font-bold tabular-nums ${
+                            className={`h-[52px] flex items-center justify-center text-2xl font-bold tabular-nums ${
                               colIdx < 4 ? 'border-r border-slate-200' : ''
                             } ${
                               !isUnlocked
@@ -1000,7 +1000,7 @@ export const Page4: React.FC = () => {
                 </div>
               </div>
 
-              <div className="pt-2 flex items-center justify-between text-sm text-slate-600 tabular-nums">
+              <div className="pt-2 px-1 flex items-center justify-between text-sm text-slate-600 tabular-nums">
                 <span>Tap any unlocked row to inspect its Base-10 model.</span>
                 <span className="font-semibold text-slate-700">{unlockedLevel + 1} / 5 unlocked</span>
               </div>
@@ -1131,16 +1131,16 @@ export const Page4: React.FC = () => {
           <div className="flex-1 min-h-0 flex flex-col gap-2">
             <div className="flex-1 min-h-0 flex flex-row gap-5">
               {/* Left: Place Value Token Mat */}
-              <div className="flex-1 bg-white/95 border border-slate-200 rounded-2xl p-4 flex flex-col justify-between gap-3">
-                <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div className="flex-1 flex flex-col justify-between gap-3">
+                <div className="flex items-center justify-between px-1 pb-1">
                   <div className="flex items-baseline gap-3">
-                    <span className="text-sm font-medium text-slate-500">Target Number</span>
+                    <span className="text-sm font-medium text-slate-600">Target Number</span>
                     <span className="text-3xl font-bold text-slate-900 tabular-nums">
                       {formatNumber(currentTokenRound.target)}
                     </span>
                   </div>
                   <div className="text-right">
-                    <span className="text-sm font-medium text-slate-500 mr-2">Your Total</span>
+                    <span className="text-sm font-medium text-slate-600 mr-2">Your Total</span>
                     <span
                       className={`text-2xl font-bold tabular-nums ${
                         isTokenSolved
@@ -1170,7 +1170,7 @@ export const Page4: React.FC = () => {
                     return (
                       <div
                         key={placeKey}
-                        className={`rounded-xl border border-slate-200 ${meta.colBg} p-2.5 flex flex-col overflow-hidden`}
+                        className={`rounded-2xl border border-slate-200 ${meta.colBg} p-3 flex flex-col overflow-hidden`}
                       >
                         <div className="flex items-center justify-between mb-2">
                           <span className={`text-sm font-bold ${meta.colHeaderText}`}>

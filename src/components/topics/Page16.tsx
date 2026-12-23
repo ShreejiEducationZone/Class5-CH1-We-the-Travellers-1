@@ -549,7 +549,7 @@ export const Page16: React.FC = () => {
       {slide === 2 && (
         <>
           <div className="flex items-center justify-between gap-3 shrink-0">
-            <QuestionHeader>
+            <QuestionHeader className="flex-1 min-w-0">
               {isCyclist && (
                 <>
                   1. A cyclist can cover <span className="text-blue-600 tabular-nums">15 km</span> in one hour. How much distance will she cover in{' '}

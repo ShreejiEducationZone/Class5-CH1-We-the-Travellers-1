@@ -21,8 +21,8 @@ const STEP_WIDTH = 104;
 const STEP_HEIGHT = 38;
 const STEP_START_X = 20;
 const STEP_DX = 74;
-const STEP_START_Y = 20;
-const STEP_DY = 38;
+const STEP_START_Y = 16;
+const STEP_DY = 34;
 const SEZY_W = 72;
 const SEZY_H = 76;
 
@@ -470,7 +470,7 @@ export const Page3: React.FC = () => {
 
           <div className="flex-1 min-h-0 flex flex-row gap-5">
             {/* Left: Staircase Canvas */}
-            <div className="flex-1 bg-white/95 border border-slate-200 rounded-2xl p-4 relative overflow-hidden">
+            <div className="flex-1 p-4 relative overflow-hidden">
               <div className="relative w-full h-full">
                 <motion.div
                   animate={{ left: sezyX, bottom: sezyY, rotate: sezyFallen ? -14 : 0 }}
@@ -544,7 +544,7 @@ export const Page3: React.FC = () => {
                               ? 'bg-amber-500 hover:bg-amber-600 text-white border border-amber-600 cursor-pointer'
                               : isActiveTarget
                               ? 'bg-blue-50 border-2 border-dashed border-blue-500 text-blue-600 cursor-pointer'
-                              : 'bg-slate-50 hover:bg-blue-50/50 border-2 border-dashed border-slate-300 text-slate-400 cursor-pointer'
+                              : 'bg-white/90 hover:bg-blue-50/70 border-2 border-dashed border-slate-300 text-slate-400 cursor-pointer'
                           }`}
                         >
                           {isGoal && <Flag size={13} className="shrink-0" />}

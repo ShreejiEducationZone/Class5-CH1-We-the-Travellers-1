@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { GripHorizontal, Undo2, X } from 'lucide-react';
 
@@ -244,7 +245,7 @@ export const Page7WordBuilder: React.FC<Page7WordBuilderProps> = ({
                 key={c.id}
                 type="button"
                 onClick={() => onSelectChallenge(cIdx)}
-                className={`w-7 h-7 rounded-full text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
+                className={`w-6 h-6 rounded-full text-[11px] font-semibold tabular-nums flex items-center justify-center transition-colors cursor-pointer ${
                   isCurrent
                     ? 'bg-blue-600 text-white'
                     : isDone
@@ -301,8 +302,8 @@ export const Page7WordBuilder: React.FC<Page7WordBuilderProps> = ({
         </div>
 
         {/* Right: Target Number Display + Drop Zone */}
-        <div className="bg-white/95 border border-slate-200 rounded-2xl p-4 flex flex-col justify-between gap-3 overflow-hidden">
-          <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 shrink-0">
+        <div className="flex flex-col justify-between gap-3 overflow-hidden">
+          <div className="flex items-center justify-between gap-3 rounded-2xl bg-white/95 border border-slate-200 px-4 py-3 shrink-0">
             <div>
               <span className="text-sm font-medium text-slate-600 block">
                 Number to Write in Words
@@ -315,7 +316,7 @@ export const Page7WordBuilder: React.FC<Page7WordBuilderProps> = ({
               <button
                 type="button"
                 onClick={onUndo}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-sm font-semibold text-slate-700 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-sm font-semibold text-slate-700 cursor-pointer"
               >
                 <Undo2 size={14} />
                 <span>Undo</span>
@@ -329,12 +330,12 @@ export const Page7WordBuilder: React.FC<Page7WordBuilderProps> = ({
             transition={{ duration: 0.34 }}
             className={`flex-1 min-h-0 rounded-2xl border-2 border-dashed p-3.5 flex flex-col justify-between transition-colors ${
               status === 'correct'
-                ? 'bg-emerald-50/70 border-emerald-500'
+                ? 'bg-emerald-50/85 border-emerald-500'
                 : status === 'wrong'
-                ? 'bg-rose-50/60 border-rose-400'
+                ? 'bg-rose-50/80 border-rose-400'
                 : isHoveringDrop
-                ? 'bg-blue-50/80 border-blue-500'
-                : 'bg-slate-50/60 border-slate-300'
+                ? 'bg-blue-50/85 border-blue-500'
+                : 'bg-white/80 border-slate-300'
             }`}
           >
             {placedWords.length === 0 ? (
@@ -379,15 +380,16 @@ export const Page7WordBuilder: React.FC<Page7WordBuilderProps> = ({
         </div>
       </div>
 
-      {activeDrag && activeDrag.hasMoved && (
+      {activeDrag && activeDrag.hasMoved && createPortal(
         <div
-          className="fixed left-0 top-0 pointer-events-none z-50 px-3 py-1.5 rounded-xl bg-blue-600 text-white text-sm font-bold shadow-lg"
+          className="fixed left-0 top-0 pointer-events-none z-[9999] px-3 py-1.5 rounded-xl bg-blue-600 text-white text-sm font-bold shadow-lg"
           style={{
             transform: `translate(${activeDrag.currentX}px, ${activeDrag.currentY}px) translate(-50%, -50%)`,
           }}
         >
           {activeDrag.word}
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

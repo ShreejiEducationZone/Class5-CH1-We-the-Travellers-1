@@ -91,7 +91,6 @@ const RoundingVisualCard: React.FC<RoundingPanelProps> = ({
 }) => {
   const isBlue = accent === 'blue';
   const mainHex = isBlue ? '#2563EB' : '#4F46E5';
-  const softBg = isBlue ? 'bg-blue-50/70 border-blue-200' : 'bg-indigo-50/70 border-indigo-200';
   const pillStyle = isBlue ? 'bg-blue-600 text-white' : 'bg-indigo-600 text-white';
 
   const leftX = 44;
@@ -106,7 +105,7 @@ const RoundingVisualCard: React.FC<RoundingPanelProps> = ({
 
   return (
     <div
-      className={`rounded-2xl border bg-white p-4 flex flex-col justify-between h-full ${
+      className={`rounded-2xl border bg-white/95 p-4 flex flex-col justify-between h-full ${
         revealed
           ? isBlue
             ? 'border-blue-300'
@@ -131,7 +130,7 @@ const RoundingVisualCard: React.FC<RoundingPanelProps> = ({
         </h3>
       </div>
 
-      <div className={`my-2 rounded-xl border px-3 py-1.5 ${softBg}`}>
+      <div className="my-2 px-1 py-1">
         <svg viewBox="0 0 440 116" className="w-full h-auto overflow-visible">
           <line
             x1={leftX}
@@ -497,7 +496,7 @@ export const Page13: React.FC = () => {
       {slide === 2 && (
         <>
           <div className="flex items-center justify-between gap-3 shrink-0">
-            <QuestionHeader>
+            <QuestionHeader className="flex-1 min-w-0">
               1. Vijay rounded a number to the nearest hundred and Suma rounded it to the nearest thousand, getting the same answer. Test {fmt(current.num)}:
             </QuestionHeader>
             <StepDots
